@@ -1,0 +1,13 @@
+# AI Context (ceo-kit)
+/AGENTS.md
+/CLAUDE.md
+
+# Dependencies & Build Artifacts
+node_modules/
+.next/
+out/
+.tmp/
+coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
