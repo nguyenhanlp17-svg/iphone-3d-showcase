@@ -251,7 +251,8 @@ export class AdaptiveQualityController {
     this.lastInteractionMs = nowMs;
   }
 
-  shouldSleepFrameloop(nowMs: number = Date.now()): boolean {
+  shouldSleepFrameloop(nowMs: number = Date.now(), isAnimating = false): boolean {
+    if (isAnimating) return false;
     return nowMs - this.lastInteractionMs >= this.idleSleepMs;
   }
 }

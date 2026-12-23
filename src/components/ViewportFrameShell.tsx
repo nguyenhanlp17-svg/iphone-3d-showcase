@@ -137,6 +137,14 @@ export default function ViewportFrameShell({
   const bezelRadius = Math.max(20, Math.round(sim.bezelRadius * scale));
   const innerRadius = Math.max(14, bezelRadius - bezelPad);
 
+  const isPhoneSim = viewportPreset === 'phone';
+  const islandTop = Math.round(8 * scale);
+  const islandHeight = isPhoneSim ? Math.round(20 * scale) : Math.max(8, Math.round(12 * scale));
+  const islandWidth = isPhoneSim ? Math.round(92 * scale) : Math.max(8, Math.round(12 * scale));
+  const phoneTopPad = isPhoneSim
+    ? Math.max(Math.round(32 * scale), islandTop + islandHeight + Math.max(4, Math.round(4 * scale)))
+    : 0;
+
   return (
     <div
       className="relative flex h-dvh w-screen flex-col overflow-hidden"
@@ -175,10 +183,11 @@ export default function ViewportFrameShell({
         >
           {/* Inner device viewport screen */}
           <div
-            className="relative overflow-hidden transition-colors duration-[450ms] ease-out"
+            className="relative flex flex-col overflow-hidden transition-colors duration-[450ms] ease-out"
             style={{
               width: `${innerW}px`,
               height: `${innerH}px`,
+              paddingTop: isPhoneSim ? `${phoneTopPad}px` : undefined,
               borderRadius: `${innerRadius}px`,
               backgroundColor: 'var(--stage-bg)',
               color: 'var(--stage-fg)',
@@ -186,15 +195,18 @@ export default function ViewportFrameShell({
           >
             {/* Subtle hardware Dynamic Island / camera pill indicator */}
             <div
+              data-testid="sim-dynamic-island"
               aria-hidden="true"
-              className="pointer-events-none absolute top-2 left-1/2 z-50 -translate-x-1/2 rounded-full bg-black/85"
+              className="pointer-events-none absolute left-1/2 z-50 -translate-x-1/2 rounded-full bg-black/90"
               style={{
-                width: viewportPreset === 'phone' ? `${Math.round(92 * scale)}px` : `${Math.max(8, Math.round(12 * scale))}px`,
-                height: viewportPreset === 'phone' ? `${Math.round(22 * scale)}px` : `${Math.max(8, Math.round(12 * scale))}px`,
+                top: `${islandTop}px`,
+                width: `${islandWidth}px`,
+                height: `${islandHeight}px`,
+                boxShadow: isPhoneSim ? '0 0 0 1px rgba(255,255,255,0.08)' : undefined,
               }}
             />
 
-            <main className="relative h-full w-full overflow-hidden">{children}</main>
+            <main className="relative min-h-0 w-full flex-1 overflow-hidden">{children}</main>
           </div>
         </div>
 

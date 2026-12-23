@@ -24,6 +24,7 @@ import {
 import { disposeObject3DTree } from './dispose';
 import { applyDuoFoldAngle } from './duoFoldBuilder';
 import { sharedGeometryCache } from './geometryCache';
+import { mountOptionalGlbIntoContainer } from './glbLoader';
 import {
   AdaptiveQualityController,
   detectAdaptiveGpuTier,
@@ -51,6 +52,7 @@ interface PhoneSlotItemProps {
   isHovered: boolean;
   isLightBackground: boolean;
   onPointerDownCenter: (slotIndex: number, clientX: number, clientY: number) => void;
+  onGlbLoaded: () => void;
 }
 
 const PhoneSlotItem = React.memo(function PhoneSlotItem({
@@ -64,6 +66,7 @@ const PhoneSlotItem = React.memo(function PhoneSlotItem({
   isHovered,
   isLightBackground,
   onPointerDownCenter,
+  onGlbLoaded,
 }: PhoneSlotItemProps) {
   const outerRef = useRef<THREE.Group>(null);
   const heroColor = useMemo(() => getHeroColor(model), [model]);
@@ -79,11 +82,13 @@ const PhoneSlotItem = React.memo(function PhoneSlotItem({
   useEffect(() => {
     const outer = outerRef.current;
     onRegisterSlot(slotIndex, outer);
+    const abortGlb = mountOptionalGlbIntoContainer(model, phoneGroup, onGlbLoaded);
     return () => {
+      abortGlb();
       onRegisterSlot(slotIndex, null);
       disposeObject3DTree(phoneGroup, { respectCacheFlags: true });
     };
-  }, [slotIndex, phoneGroup, onRegisterSlot]);
+  }, [slotIndex, model, phoneGroup, onRegisterSlot, onGlbLoaded]);
 
   return (
     <group
@@ -156,6 +161,8 @@ interface LineupSceneProps {
     dragBaseRotX: number;
     hoveredIndex: number | null;
     lastTickIndex: number;
+    pointerNormX: number;
+    pointerNormY: number;
   }>;
   onOpenDetail: (modelId: string) => void;
   onCommitActiveIndex: (index: number) => void;
@@ -177,6 +184,7 @@ function LineupScene({
   const setHoveredLineupIndex = useShowcaseStore((s) => s.setHoveredLineupIndex);
 
   const slotRefs = useRef<Map<number, THREE.Group>>(new Map());
+  const lineupGroupRef = useRef<THREE.Group>(null);
   const tapGuardRef = useRef(createTapVsDragDetector());
   const pressedSlotRef = useRef<number | null>(null);
 
@@ -244,6 +252,7 @@ function LineupScene({
 
   const handlePointerDownSlot = useCallback(
     (slotIndex: number, clientX: number, clientY: number) => {
+      useShowcaseStore.getState().markLineupInteracted();
       const st = scrollStateRef.current;
       pressedSlotRef.current = slotIndex;
       tapGuardRef.current.onPointerDown(clientX, clientY, performance.now());
@@ -354,6 +363,16 @@ function LineupScene({
     }
     transient3DState.wheelProgress = st.currentIndex;
 
+    // Subtle mouse parallax group tilt (disabled on low tier)
+    if (lineupGroupRef.current) {
+      const targetParallaxY = budget.tier === 'low' ? 0 : st.pointerNormX * 0.032;
+      const targetParallaxX = budget.tier === 'low' ? 0 : -st.pointerNormY * 0.018;
+      lineupGroupRef.current.rotation.y +=
+        (targetParallaxY - lineupGroupRef.current.rotation.y) * Math.min(1, dt * 6);
+      lineupGroupRef.current.rotation.x +=
+        (targetParallaxX - lineupGroupRef.current.rotation.x) * Math.min(1, dt * 6);
+    }
+
     const focusX = sampleCumulativePosition(CUMULATIVE_POSITIONS, st.currentIndex);
 
     // Update each mounted slot transform directly (zero React re-renders)
@@ -361,7 +380,7 @@ function LineupScene({
       const dist = idx - st.currentIndex;
       const absDist = Math.abs(dist);
       const x = CUMULATIVE_POSITIONS[idx] - focusX;
-      const z = -Math.min(1.65, absDist * 0.42);
+      const z = -Math.min(1.85, absDist * 0.46);
       const isHovered = st.hoveredIndex === idx;
       const targetY = (isHovered ? HOVER_RISE_Y : 0) - Math.min(0.06, absDist * 0.015);
       const targetScale = idx === activeIndex ? 1.0 : Math.max(0.84, 0.96 - absDist * 0.045);
@@ -383,8 +402,8 @@ function LineupScene({
           group.rotation.x += (st.dragRotX - group.rotation.x) * 0.2;
         }
       } else {
-        // Subtle inward angle framing toward center phone, cleanly resetting drag tilt on leave
-        const sideYaw = dist < 0 ? 0.22 : -0.22;
+        // Deeper flanking yaw to reveal side rails & camera modules clearly
+        const sideYaw = dist < 0 ? 0.28 : -0.28;
         group.rotation.y += (sideYaw - group.rotation.y) * Math.min(1, dt * 8);
         group.rotation.x += (0 - group.rotation.x) * Math.min(1, dt * 8);
       }
@@ -401,24 +420,27 @@ function LineupScene({
         shadowPositions={shadowPositions}
       />
 
-      {visibleIndices.map((idx) => {
-        const model = IPHONE_CATALOG[idx];
-        return (
-          <PhoneSlotItem
-            key={model.id}
-            model={model}
-            slotIndex={idx}
-            isCenter={idx === activeIndex}
-            isHovered={hoveredLineupIndex === idx}
-            isLightBackground={palette.isLightBackground}
-            budget={budget}
-            onRegisterSlot={registerSlot}
-            onHoverStart={handleHoverStart}
-            onHoverEnd={handleHoverEnd}
-            onPointerDownCenter={handlePointerDownSlot}
-          />
-        );
-      })}
+      <group ref={lineupGroupRef} name="lineup-parallax-group">
+        {visibleIndices.map((idx) => {
+          const model = IPHONE_CATALOG[idx];
+          return (
+            <PhoneSlotItem
+              key={model.id}
+              model={model}
+              slotIndex={idx}
+              isCenter={idx === activeIndex}
+              isHovered={hoveredLineupIndex === idx}
+              isLightBackground={palette.isLightBackground}
+              budget={budget}
+              onRegisterSlot={registerSlot}
+              onHoverStart={handleHoverStart}
+              onHoverEnd={handleHoverEnd}
+              onPointerDownCenter={handlePointerDownSlot}
+              onGlbLoaded={onWake}
+            />
+          );
+        })}
+      </group>
     </>
   );
 }
@@ -455,6 +477,8 @@ export default function LineupStage3D({
     dragBaseRotX: 0,
     hoveredIndex: null as number | null,
     lastTickIndex: activeIndex,
+    pointerNormX: 0,
+    pointerNormY: 0,
   });
 
   // Reset center drag rotation cleanly whenever activeIndex changes
@@ -471,26 +495,34 @@ export default function LineupStage3D({
     }
   }, [activeIndex]);
 
-  const wakeFrameloop = useCallback(() => {
-    qualityCtrl.markInteractionActive();
-    setFrameloopMode((prev) => (prev === 'always' ? prev : 'always'));
+  const scheduleSleepCheck = useCallback(() => {
     if (sleepTimerRef.current) {
       clearTimeout(sleepTimerRef.current);
     }
-    sleepTimerRef.current = setTimeout(() => {
-      if (qualityCtrl.shouldSleepFrameloop()) {
+    const check = () => {
+      const st = scrollStateRef.current;
+      const isAnimating =
+        Math.abs(st.targetIndex - st.currentIndex) >= 0.002 || st.isDraggingCenter;
+      if (isAnimating) {
+        sleepTimerRef.current = setTimeout(check, IDLE_SLEEP_MS + 100);
+        return;
+      }
+      if (qualityCtrl.shouldSleepFrameloop(Date.now(), false)) {
         setFrameloopMode('demand');
       }
-    }, IDLE_SLEEP_MS + 100);
+    };
+    sleepTimerRef.current = setTimeout(check, IDLE_SLEEP_MS + 100);
   }, [qualityCtrl]);
+
+  const wakeFrameloop = useCallback(() => {
+    qualityCtrl.markInteractionActive();
+    setFrameloopMode((prev) => (prev === 'always' ? prev : 'always'));
+    scheduleSleepCheck();
+  }, [qualityCtrl, scheduleSleepCheck]);
 
   useEffect(() => {
     qualityCtrl.markInteractionActive();
-    sleepTimerRef.current = setTimeout(() => {
-      if (qualityCtrl.shouldSleepFrameloop()) {
-        setFrameloopMode('demand');
-      }
-    }, IDLE_SLEEP_MS + 100);
+    scheduleSleepCheck();
     return () => {
       if (sleepTimerRef.current) {
         clearTimeout(sleepTimerRef.current);
@@ -499,11 +531,12 @@ export default function LineupStage3D({
         clearTimeout(wheelSnapTimerRef.current);
       }
     };
-  }, [qualityCtrl]);
+  }, [qualityCtrl, scheduleSleepCheck]);
 
   // Wheel inertia + snap (Desktop)
   const handleWheel = useCallback(
     (e: React.WheelEvent<HTMLDivElement>) => {
+      useShowcaseStore.getState().markLineupInteracted();
       wakeFrameloop();
       const rawDelta = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
       if (Math.abs(rawDelta) < 1) return;
@@ -544,6 +577,7 @@ export default function LineupStage3D({
 
   const handleTouchStart = useCallback(
     (e: React.TouchEvent<HTMLDivElement>) => {
+      useShowcaseStore.getState().markLineupInteracted();
       wakeFrameloop();
       if (e.touches.length !== 1) return;
       touchRef.current = {
@@ -553,6 +587,19 @@ export default function LineupStage3D({
       };
     },
     [wakeFrameloop]
+  );
+
+  const handlePointerMoveParallax = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      wakeFrameloop();
+      if (budget.tier === 'low') return;
+      const rect = e.currentTarget.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        scrollStateRef.current.pointerNormX = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        scrollStateRef.current.pointerNormY = ((e.clientY - rect.top) / rect.height) * 2 - 1;
+      }
+    },
+    [wakeFrameloop, budget.tier]
   );
 
   const handleTouchMove = useCallback(
@@ -593,7 +640,7 @@ export default function LineupStage3D({
     <div
       className="relative h-full w-full touch-pan-y select-none"
       onWheel={handleWheel}
-      onPointerMove={wakeFrameloop}
+      onPointerMove={handlePointerMoveParallax}
       onPointerDown={wakeFrameloop}
       onTouchStart={isTouchDevice ? handleTouchStart : undefined}
       onTouchMove={isTouchDevice ? handleTouchMove : undefined}

@@ -25,6 +25,7 @@ import {
 import { disposeObject3DTree } from './dispose';
 import { applyDuoFoldAngle } from './duoFoldBuilder';
 import { sharedGeometryCache } from './geometryCache';
+import { mountOptionalGlbIntoContainer } from './glbLoader';
 import {
   AdaptiveQualityController,
   detectAdaptiveGpuTier,
@@ -41,6 +42,9 @@ export interface DetailStage3DProps {
 
 const SCRATCH_CAM_GOAL = new THREE.Vector3();
 const SCRATCH_TARGET_GOAL = new THREE.Vector3(0, 0, 0);
+const SCRATCH_SPHERICAL_CUR = new THREE.Spherical();
+const SCRATCH_SPHERICAL_GOAL = new THREE.Spherical();
+const SCRATCH_CAM_OFFSET = new THREE.Vector3();
 
 interface DetailSceneProps {
   model: IPhoneModelSpec;
@@ -49,6 +53,7 @@ interface DetailSceneProps {
   qualityCtrl: AdaptiveQualityController;
   onTierDowngrade: (next: QualityTierBudget) => void;
   onWake: () => void;
+  animGoalActiveRef: React.MutableRefObject<boolean>;
 }
 
 function DetailScene({
@@ -58,6 +63,7 @@ function DetailScene({
   qualityCtrl,
   onTierDowngrade,
   onWake,
+  animGoalActiveRef,
 }: DetailSceneProps) {
   const { gl, scene, camera, invalidate } = useThree();
   const { localize } = useTranslation();
@@ -70,7 +76,6 @@ function DetailScene({
   const setHoveredComponentId = useShowcaseStore((s) => s.setHoveredComponentId);
 
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
-  const animGoalActiveRef = useRef(false);
   const desiredCamPosRef = useRef(
     new THREE.Vector3(
       DETAIL_DEFAULT_CAM_POS[0],
@@ -111,10 +116,15 @@ function DetailScene({
   }, [exteriorGroup, color, model, budget, onWake]);
 
   useEffect(() => {
+    const abortGlb = mountOptionalGlbIntoContainer(model, exteriorGroup, () => {
+      invalidate();
+      onWake();
+    });
     return () => {
+      abortGlb();
       disposeObject3DTree(exteriorGroup, { respectCacheFlags: true });
     };
-  }, [exteriorGroup]);
+  }, [model, exteriorGroup, invalidate, onWake]);
 
   // Teardown group lazy-built ONLY when detailTab === 'teardown'
   const teardownGroup = useMemo(() => {
@@ -142,7 +152,7 @@ function DetailScene({
     desiredCamPosRef.current.set(camGoal[0], camGoal[1], camGoal[2]);
     animGoalActiveRef.current = true;
     onWake();
-  }, [detailTab, detailResetNonce, model.id, model.isFoldable, onWake]);
+  }, [detailTab, detailResetNonce, model.id, model.isFoldable, onWake, animGoalActiveRef]);
 
   // Clear hovered component when leaving teardown mode
   useEffect(() => {
@@ -203,13 +213,34 @@ function DetailScene({
       onTierDowngrade(downgraded);
     }
 
-    // One-shot smooth camera glide for Reset View / Exterior <-> Teardown switch
-    // Stops immediately on arrival or when user drags OrbitControls (angle persists!)
+    // One-shot smooth spherical orbit glide for Reset View / Exterior <-> Teardown switch
+    // Orbits around the device (shortest azimuth arc) so rear (-Z) -> 3/4 (+X,+Z) never
+    // slices through the side profile or origin. Stops on arrival or user drag.
     if (animGoalActiveRef.current) {
       SCRATCH_CAM_GOAL.copy(desiredCamPosRef.current);
-      camera.position.lerp(SCRATCH_CAM_GOAL, 0.12);
+      const pivot = controlsRef.current ? controlsRef.current.target : SCRATCH_TARGET_GOAL;
+      const glideAlpha = 1 - Math.exp(-Math.min(delta, 0.05) * 9.0);
       if (controlsRef.current) {
-        controlsRef.current.target.lerp(SCRATCH_TARGET_GOAL, 0.12);
+        controlsRef.current.target.lerp(SCRATCH_TARGET_GOAL, glideAlpha);
+      }
+
+      SCRATCH_CAM_OFFSET.copy(camera.position).sub(pivot);
+      SCRATCH_SPHERICAL_CUR.setFromVector3(SCRATCH_CAM_OFFSET);
+      SCRATCH_CAM_OFFSET.copy(SCRATCH_CAM_GOAL).sub(SCRATCH_TARGET_GOAL);
+      SCRATCH_SPHERICAL_GOAL.setFromVector3(SCRATCH_CAM_OFFSET);
+
+      let deltaTheta = SCRATCH_SPHERICAL_GOAL.theta - SCRATCH_SPHERICAL_CUR.theta;
+      if (deltaTheta > Math.PI) deltaTheta -= Math.PI * 2;
+      else if (deltaTheta < -Math.PI) deltaTheta += Math.PI * 2;
+
+      SCRATCH_SPHERICAL_CUR.theta += deltaTheta * glideAlpha;
+      SCRATCH_SPHERICAL_CUR.phi += (SCRATCH_SPHERICAL_GOAL.phi - SCRATCH_SPHERICAL_CUR.phi) * glideAlpha;
+      SCRATCH_SPHERICAL_CUR.radius +=
+        (SCRATCH_SPHERICAL_GOAL.radius - SCRATCH_SPHERICAL_CUR.radius) * glideAlpha;
+
+      SCRATCH_CAM_OFFSET.setFromSpherical(SCRATCH_SPHERICAL_CUR);
+      camera.position.copy(pivot).add(SCRATCH_CAM_OFFSET);
+      if (controlsRef.current) {
         controlsRef.current.update();
       }
       if (camera.position.distanceTo(SCRATCH_CAM_GOAL) < 0.015) {
@@ -245,6 +276,15 @@ function DetailScene({
         showFloor={detailTab === 'exterior'}
         shadowPositions={detailTab === 'exterior' ? shadowPositions : undefined}
       />
+
+      {/* Subtle neutral fill boost while inspecting exploded internal teardown layers */}
+      {detailTab === 'teardown' && (
+        <>
+          <directionalLight position={[4.5, 2.2, 5.2]} intensity={1.35} color="#f6f9ff" />
+          <directionalLight position={[-3.2, -1.6, 4.0]} intensity={0.75} color="#dce6f7" />
+          <ambientLight intensity={0.28} color="#eef3fa" />
+        </>
+      )}
 
       {/* Single OrbitControls — persists release angle with NO auto-reset */}
       <OrbitControls
@@ -312,29 +352,35 @@ export default function DetailStage3D({ model, color }: DetailStage3DProps) {
   );
   const [frameloopMode, setFrameloopMode] = useState<'always' | 'demand'>('always');
   const sleepTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const animGoalActiveRef = useRef(false);
+
+  const scheduleSleepCheck = useCallback(() => {
+    if (sleepTimerRef.current) clearTimeout(sleepTimerRef.current);
+    const check = () => {
+      if (animGoalActiveRef.current) {
+        sleepTimerRef.current = setTimeout(check, IDLE_SLEEP_MS + 100);
+        return;
+      }
+      if (qualityCtrl.shouldSleepFrameloop(Date.now(), false)) {
+        setFrameloopMode('demand');
+      }
+    };
+    sleepTimerRef.current = setTimeout(check, IDLE_SLEEP_MS + 100);
+  }, [qualityCtrl]);
 
   const wakeFrameloop = useCallback(() => {
     qualityCtrl.markInteractionActive();
     setFrameloopMode((prev) => (prev === 'always' ? prev : 'always'));
-    if (sleepTimerRef.current) clearTimeout(sleepTimerRef.current);
-    sleepTimerRef.current = setTimeout(() => {
-      if (qualityCtrl.shouldSleepFrameloop()) {
-        setFrameloopMode('demand');
-      }
-    }, IDLE_SLEEP_MS + 100);
-  }, [qualityCtrl]);
+    scheduleSleepCheck();
+  }, [qualityCtrl, scheduleSleepCheck]);
 
   useEffect(() => {
     qualityCtrl.markInteractionActive();
-    sleepTimerRef.current = setTimeout(() => {
-      if (qualityCtrl.shouldSleepFrameloop()) {
-        setFrameloopMode('demand');
-      }
-    }, IDLE_SLEEP_MS + 100);
+    scheduleSleepCheck();
     return () => {
       if (sleepTimerRef.current) clearTimeout(sleepTimerRef.current);
     };
-  }, [qualityCtrl]);
+  }, [qualityCtrl, scheduleSleepCheck]);
 
   // Wake canvas immediately whenever sliders mutate store or color changes
   useEffect(() => {
@@ -379,6 +425,7 @@ export default function DetailStage3D({ model, color }: DetailStage3DProps) {
           qualityCtrl={qualityCtrl}
           onTierDowngrade={setBudget}
           onWake={wakeFrameloop}
+          animGoalActiveRef={animGoalActiveRef}
         />
       </Canvas>
     </div>

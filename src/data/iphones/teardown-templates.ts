@@ -61,12 +61,12 @@ export function buildTeardownComponents(
     layerIndex: 0,
     summary: input.isFoldable
       ? bt(
-          'Flexible LTPO OLED inner canvas paired with a rigid cover OLED panel and laminated touch digitizer.',
-          'Tấm nền LTPO OLED dẻo bên trong kết hợp màn hình ngoài kính cứng và lớp cảm ứng ép liền.',
+          'Flexible LTPO OLED inner canvas paired with a rigid cover OLED panel, copper heat-dissipation backing, perimeter adhesive seal, and ribbon flex cables.',
+          'Tấm nền LTPO OLED dẻo bên trong kết hợp màn hình ngoài kính cứng, lớp tản nhiệt đồng mặt sau, ron keo viền kháng nước và dải cáp đồng flex.',
         )
       : bt(
-          'Front cover glass bonded to the display panel, capacitive touch layer, and perimeter display adhesive gasket.',
-          'Kính mặt trước ép liền tấm nền hiển thị, lớp cảm ứng điện dung và ron keo viền chống nước.',
+          'Front cover glass bonded to the display panel, capacitive touch layer, rear copper thermal sheet, perimeter adhesive gasket, and copper display flex ribbon.',
+          'Kính mặt trước ép liền tấm nền hiển thị, lớp cảm ứng điện dung, tấm tản nhiệt đồng phía sau, ron keo viền kháng nước và cáp đồng flex kết nối bo mạch.',
         ),
     keySpecs: [
       {
@@ -107,12 +107,12 @@ export function buildTeardownComponents(
     summary:
       input.biometrics === 'Face ID'
         ? bt(
-            'Infrared flood illuminator, dot projector, IR camera, ambient light sensor, proximity sensor, and front optical module.',
-            'Đèn chiếu hồng ngoại, máy chiếu điểm, camera IR, cảm biến ánh sáng môi trường, tiệm cận và camera trước.',
+            'Infrared flood illuminator, dot projector, IR camera, ambient light sensor, stainless EMI retention bracket, and tri-point security screws.',
+            'Cụm đèn chiếu hồng ngoại, máy chiếu điểm, camera IR, cảm biến ánh sáng môi trường, nẹp thép EMI giữ cáp và ốc ba cạnh (tri-point) cố định.',
           )
         : bt(
-            'Sapphire-covered capacitive fingerprint sensor paired with the front-facing FaceTime HD camera and earpiece flex.',
-            'Cảm biến vân tay điện dung phủ kính sapphire kết hợp camera trước và cáp loa thoại.',
+            'Sapphire-covered capacitive fingerprint sensor paired with the front FaceTime HD camera, earpiece flex ribbon, EMI shield plate, and tri-point screws.',
+            'Cảm biến vân tay điện dung phủ sapphire kết hợp camera trước, cáp loa thoại flex, nẹp thép chống nhiễu EMI và ốc ba cạnh (tri-point).',
           ),
     keySpecs: [
       {
@@ -140,12 +140,12 @@ export function buildTeardownComponents(
     layerIndex: 2,
     summary: input.isFoldable
       ? bt(
-          'Symmetric dual-cell lithium-ion pack distributed across both foldable chassis halves for balanced weight and thermal headroom.',
-          'Hai cell pin lithium-ion phân bổ đối xứng ở hai nửa thân gập giúp cân bằng trọng lượng và tản nhiệt.',
+          'Labeled dual-cell lithium-ion packs (mAh/Wh specs) distributed across both halves with stretch-release pull tabs and copper BMS flex connectors.',
+          'Cặp cell pin lithium-ion in rõ thông số dung lượng (mAh/Wh) phân bổ đối xứng hai nửa thân máy, đi kèm keo kéo tháo pin và cáp đầu nối BMS đồng.',
         )
       : bt(
-          'High-density rechargeable lithium-ion battery secured with stretch-release adhesive tabs and integrated power-management BMS.',
-          'Pin sạc lithium-ion mật độ cao cố định bằng keo kéo chuyên dụng và mạch quản lý nguồn BMS tích hợp.',
+          'Labeled high-density lithium-ion pack printed with mAh/Wh ratings, secured by stretch-release adhesive pull tabs and a copper BMS flex cable.',
+          'Khối pin lithium-ion mật độ cao in rõ thông số mAh/Wh, cố định bằng dải keo kéo chuyên dụng và cáp quản lý nguồn BMS bằng đồng.',
         ),
     keySpecs: [
       {
@@ -170,12 +170,12 @@ export function buildTeardownComponents(
     layerIndex: 3,
     summary: input.hasVaporChamber
       ? bt(
-          'High-density stacked PCB housing the Apple Silicon SoC, unified RAM, NAND flash, RF transceiver, and sealed vapor-chamber thermal spreader.',
-          'Bo mạch PCB xếp lớp mật độ cao chứa SoC Apple Silicon, RAM hợp nhất, bộ nhớ NAND, chip RF và buồng hơi tản nhiệt kín.',
+          'Multi-layer traced PCB with SMD capacitors, EMI shield cans, laser-etched Apple Silicon SoC, unified RAM, NAND flash, flex headers, and a sealed copper vapor chamber.',
+          'Bo mạch PCB in đường mạch đồng cùng tụ SMD, lồng chống nhiễu EMI, chip Apple Silicon khắc tên, RAM hợp nhất, bộ nhớ NAND, socket cáp flex và buồng hơi đồng tản nhiệt kín.',
         )
       : bt(
-          'Multi-layer PCB integrating the Apple Silicon application processor, memory package, NAND storage, power IC, and cellular modem.',
-          'Bo mạch PCB đa lớp tích hợp vi xử lý Apple Silicon, gói RAM, bộ nhớ NAND, IC nguồn và modem di động.',
+          'Multi-layer traced PCB integrating SMD capacitors, stainless EMI shields, laser-etched Apple Silicon SoC, RAM package, NAND storage, power IC, and cellular modem.',
+          'Bo mạch PCB đa lớp in đường mạch đồng tích hợp tụ SMD, lồng thép chống nhiễu EMI, chip Apple Silicon khắc tên, gói RAM, NAND, IC nguồn và modem di động.',
         ),
     keySpecs: [
       {
@@ -202,8 +202,8 @@ export function buildTeardownComponents(
     shortLabel: bt('Rear Camera', 'Camera sau'),
     layerIndex: 4,
     summary: bt(
-      'Precision-aligned multi-element optical stack with optical stabilization actuators, sapphire lens covers, and True Tone flash.',
-      'Cụm thấu kính quang học đa thành phần có bộ truyền động chống rung quang học, kính sapphire và đèn flash True Tone.',
+      'Precision-aligned multi-element optical stack inside a machined aluminum cage with OIS actuators, sapphire lens covers, True Tone flash, and triple-headed flex cables.',
+      'Cụm thấu kính đa thành phần đặt trong khung nhôm gia công chính xác với bộ chống rung quang học OIS, mặt kính sapphire, đèn flash True Tone và cáp flex ba đầu cắm.',
     ),
     keySpecs: [
       {
@@ -259,12 +259,12 @@ export function buildTeardownComponents(
       layerIndex: 6,
       summary: input.hasMagSafe
         ? bt(
-            'Copper inductive coil ringed by precision alignment magnets and NFC coil for magnetic accessories and fast wireless power transfer.',
-            'Cuộn cảm đồng bao quanh bởi vòng nam châm căn chỉnh chính xác và ăng-ten NFC cho phụ kiện từ tính và sạc không dây nhanh.',
+            'Spiral copper inductive charging coil encircled by an 18-piece discrete neodymium MagSafe magnet ring, vertical alignment magnet, and NFC loop.',
+            'Cuộn sạc cảm ứng đồng xoắn ốc bao quanh bởi vòng 18 viên nam châm neodymium MagSafe rời, nam châm căn chỉnh dọc và vòng ăng-ten NFC.',
           )
         : bt(
-            'Flexible copper inductive charging coil laminated beneath the rear glass panel with NFC loop.',
-            'Cuộn sạc cảm ứng bằng đồng mỏng đặt dưới mặt kính lưng tích hợp vòng ăng-ten NFC.',
+            'Flexible spiral copper inductive charging coil laminated beneath the rear glass panel with integrated NFC loop.',
+            'Cuộn sạc cảm ứng đồng xoắn ốc mỏng đặt dưới mặt kính lưng, tích hợp vòng ăng-ten NFC.',
           ),
       keySpecs: [
         {
@@ -296,12 +296,12 @@ export function buildTeardownComponents(
     layerIndex: input.hasWirelessCharging ? 7 : 6,
     summary: input.isFoldable
       ? bt(
-          'Precision multi-axis teardrop hinge linking two CNC-machined structural shells with internal flex-cable routing channels.',
-          'Bản lề giọt nước đa trục liên kết hai khung sườn gia công CNC với rãnh dẫn cáp dẻo bên trong.',
+          'Precision multi-axis teardrop hinge linking two hollowed CNC-machined structural shells with internal flex-cable channels and twin bottom Pentalobe screws.',
+          'Bản lề giọt nước đa trục liên kết hai khung sườn CNC khoét hốc bên trong, có rãnh dẫn cáp flex và cặp ốc đáy Pentalobe đặc trưng.',
         )
       : bt(
-          'CNC-machined perimeter rail fused to an internal structural plate, antenna bands, tactile button domes, and SIM tray slot.',
-          'Viền khung gia công CNC gắn liền tấm gia cố bên trong, dải ăng-ten, cụm nút bấm và khe SIM.',
+          'Hollowed CNC-machined perimeter rail with recessed internal pockets for battery and logic board, antenna bands, button domes, SIM slot, and twin bottom Pentalobe screws.',
+          'Khung sườn CNC khoét hốc rỗng tối ưu không gian đặt pin và bo mạch, tích hợp dải ăng-ten, cụm nút bấm, khe SIM và cặp ốc đáy Pentalobe.',
         ),
     keySpecs: [
       {
@@ -342,7 +342,7 @@ export function buildTeardownComponents(
         label: bt('Wireless Pass-through', 'Truyền sạc không dây'),
         value: input.hasWirelessCharging
           ? bt('RF-transparent glass', 'Kính xuyên sóng RF')
-          : bt('Not supported (metal shell)', 'Không hỗ trợ (vỏ kim loại)'),
+          : bt('Not supported (metal shell)', 'Không hỗ trợ sạc không dây (vỏ kim loại)'),
       },
     ],
   });

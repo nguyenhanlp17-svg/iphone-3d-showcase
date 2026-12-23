@@ -1,8 +1,11 @@
 'use client';
 
 import React from 'react';
+import { motion } from 'motion/react';
 import { Columns2, Maximize2, Monitor, Smartphone, Tablet, Volume2, VolumeX } from 'lucide-react';
 import type { Locale, ShowcaseView, ViewportPreset } from '@/types/showcase';
+
+const TAB_SPRING = { type: 'spring' as const, stiffness: 460, damping: 34 };
 
 interface TopHeaderBarProps {
   view: ShowcaseView;
@@ -107,20 +110,29 @@ export default function TopHeaderBar({
           ).map(({ id, label, Icon }) => {
             const active = viewportPreset === id;
             return (
-              <button
+              <motion.button
                 key={id}
                 type="button"
+                whileTap={{ scale: 0.97 }}
                 aria-pressed={active}
                 onClick={() => onSetViewportPreset(id)}
-                className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium tracking-tight transition-all duration-200 focus-visible:outline-none focus-visible:ring-2"
+                className="relative inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium tracking-tight transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2"
                 style={{
-                  backgroundColor: active ? 'var(--stage-fg)' : 'transparent',
                   color: active ? 'var(--stage-bg)' : 'var(--stage-secondary)',
                 }}
               >
-                <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{label}</span>
-              </button>
+                {active && (
+                  <motion.span
+                    layoutId="header-viewport-pill"
+                    transition={TAB_SPRING}
+                    aria-hidden="true"
+                    className="absolute inset-0 rounded-full"
+                    style={{ backgroundColor: 'var(--stage-fg)' }}
+                  />
+                )}
+                <Icon className="relative z-10 h-3.5 w-3.5" aria-hidden="true" />
+                <span className="relative z-10">{label}</span>
+              </motion.button>
             );
           })}
 
@@ -130,8 +142,9 @@ export default function TopHeaderBar({
             style={{ backgroundColor: 'var(--stage-border)' }}
           />
 
-          <button
+          <motion.button
             type="button"
+            whileTap={{ scale: 0.97 }}
             onClick={onToggleFullscreen}
             title={labels.fullscreen}
             aria-label={labels.fullscreen}
@@ -140,14 +153,15 @@ export default function TopHeaderBar({
           >
             <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
             <span className="hidden xl:inline">{labels.fullscreen}</span>
-          </button>
+          </motion.button>
         </div>
       )}
 
       {/* Right: Compare, Audio Mute, EN | VI */}
       <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-        <button
+        <motion.button
           type="button"
+          whileTap={{ scale: 0.97 }}
           onClick={onOpenCompare}
           aria-label={labels.compare}
           aria-pressed={view === 'compare'}
@@ -161,10 +175,11 @@ export default function TopHeaderBar({
         >
           <Columns2 className="h-3.5 w-3.5" aria-hidden="true" />
           <span className="hidden sm:inline">{labels.compare}</span>
-        </button>
+        </motion.button>
 
-        <button
+        <motion.button
           type="button"
+          whileTap={{ scale: 0.95 }}
           onClick={onToggleAudio}
           aria-label={isAudioEnabled ? labels.muteAudio : labels.unmuteAudio}
           title={isAudioEnabled ? labels.muteAudio : labels.unmuteAudio}
@@ -180,7 +195,7 @@ export default function TopHeaderBar({
           ) : (
             <VolumeX className="h-3.5 w-3.5" aria-hidden="true" />
           )}
-        </button>
+        </motion.button>
 
         <div
           role="group"
@@ -194,19 +209,28 @@ export default function TopHeaderBar({
           {(['en', 'vi'] as const).map((lang) => {
             const active = locale === lang;
             return (
-              <button
+              <motion.button
                 key={lang}
                 type="button"
+                whileTap={{ scale: 0.97 }}
                 aria-pressed={active}
                 onClick={() => onSetLocale(lang)}
-                className="rounded-full px-2 py-0.5 uppercase transition-all duration-200 focus-visible:outline-none focus-visible:ring-2"
+                className="relative rounded-full px-2 py-0.5 uppercase transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2"
                 style={{
-                  backgroundColor: active ? 'var(--stage-fg)' : 'transparent',
                   color: active ? 'var(--stage-bg)' : 'var(--stage-muted)',
                 }}
               >
-                {lang}
-              </button>
+                {active && (
+                  <motion.span
+                    layoutId="header-locale-pill"
+                    transition={TAB_SPRING}
+                    aria-hidden="true"
+                    className="absolute inset-0 rounded-full"
+                    style={{ backgroundColor: 'var(--stage-fg)' }}
+                  />
+                )}
+                <span className="relative z-10">{lang}</span>
+              </motion.button>
             );
           })}
         </div>

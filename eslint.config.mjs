@@ -12,6 +12,7 @@ export default defineConfig([
     'coverage/**',
     'playwright-report/**',
     'test-results/**',
+    'public/draco/**',
     'next-env.d.ts',
   ]),
 ]);

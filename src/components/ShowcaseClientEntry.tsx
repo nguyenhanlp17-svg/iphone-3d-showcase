@@ -2,8 +2,9 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
+import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import { getColorById, getHeroColor, getModelById, IPHONE_CATALOG } from '@/data/iphones';
-import { resolveStageThemeForColor } from '@/lib/contrastPalette';
+import { COMPARE_NEUTRAL_PALETTE, resolveStageThemeForColor } from '@/lib/contrastPalette';
 import { parseStateFromUrl } from '@/lib/urlSync';
 import { tactileAudio } from '@/audio/tactileAudio';
 import { detectAdaptiveGpuTier, type GpuQualityTier } from '@/engine3d/performanceTier';
@@ -14,17 +15,13 @@ import TopHeaderBar from './TopHeaderBar';
 import LineupOverlayUI, { LineupWatermark } from './LineupOverlayUI';
 import DetailSplitView from './DetailSplitView';
 import CompareView from './CompareView';
+import StudioShimmer from './StudioShimmer';
+
+const APPLE_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
 const LineupStage3D = dynamic(() => import('@/engine3d/LineupStage3D'), {
   ssr: false,
-  loading: () => (
-    <div className="flex h-full w-full items-center justify-center">
-      <div
-        className="h-7 w-7 animate-spin rounded-full border-2 border-current border-t-transparent opacity-25"
-        aria-label="Loading 3D lineup"
-      />
-    </div>
-  ),
+  loading: () => <StudioShimmer />,
 });
 
 export default function ShowcaseClientEntry() {
@@ -37,6 +34,7 @@ export default function ShowcaseClientEntry() {
     explodeProgress,
     selectedComponentId,
     compareSlots,
+    hasInteractedLineup,
     showDiffOnly,
     viewportPreset,
     isFullscreen,
@@ -53,6 +51,9 @@ export default function ShowcaseClientEntry() {
     selectTeardownComponent,
     openCompareWithSeed,
     updateCompareSlot,
+    swapCompareSlots,
+    triggerResetCompareAngles,
+    markLineupInteracted,
     toggleShowDiffOnly,
     setViewportPreset,
     toggleFullscreen,
@@ -116,6 +117,7 @@ export default function ShowcaseClientEntry() {
   // Global keyboard shortcuts: ArrowLeft/ArrowRight in lineup, Escape exits fullscreen / returns to lineup
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
       const target = e.target as HTMLElement | null;
       const tag = target?.tagName?.toLowerCase();
       const isEditingControl = tag === 'input' || tag === 'select' || tag === 'textarea';
@@ -185,15 +187,14 @@ export default function ShowcaseClientEntry() {
   );
 
   // Dynamic WCAG AA theme palette computed from active stage finish
+  // Compare uses neutral Apple Studio palette so neither left nor right device biases contrast
   const activeTheme = useMemo(() => {
-    const color =
-      view === 'detail'
-        ? activeDetailColor
-        : view === 'compare'
-          ? leftColor
-          : activeHeroColor;
+    if (view === 'compare') {
+      return COMPARE_NEUTRAL_PALETTE;
+    }
+    const color = view === 'detail' ? activeDetailColor : activeHeroColor;
     return resolveStageThemeForColor(color);
-  }, [view, activeDetailColor, leftColor, activeHeroColor]);
+  }, [view, activeDetailColor, activeHeroColor]);
 
   const themeStyle = useMemo(
     () =>
@@ -326,108 +327,151 @@ export default function ShowcaseClientEntry() {
   );
 
   return (
-    <div data-gpu-tier={gpuTier} className="h-dvh w-screen overflow-hidden">
-      <ViewportFrameShell
-        viewportPreset={viewportPreset}
-        isFullscreen={isFullscreen}
-        enableBackdropBlur={enableBackdropBlur}
-        exitFullscreenLabel={t('viewportExitFullscreen')}
-        onExitFullscreen={() => {
-          tactileAudio.playSelectClick();
-          toggleFullscreen();
-        }}
-        onViewportInfoChange={setViewportInfo}
-        themeStyle={themeStyle}
-        header={headerNode}
-      >
-        {view === 'lineup' && (
-          <div className="relative h-full w-full overflow-hidden">
-            {/* Background watermark layer (z-0) strictly BEHIND the transparent 3D Canvas */}
-            <LineupWatermark
-              model={activeModel}
-              isNarrowFrame={isCompactViewport}
-            />
-            {/* 3D WebGL stage (z-10) */}
-            <div className="relative z-10 h-full w-full">
-              <LineupStage3D
-                isTouchDevice={viewportInfo.isTouchDevice}
-                containerAspect={lineupContainerAspect}
-              />
-            </div>
-            {/* Foreground navigation controls (z-20) */}
-            <LineupOverlayUI
-              models={IPHONE_CATALOG}
-              activeIndex={activeIndex}
-              isNarrowFrame={(isSimulated && viewportPreset === 'phone') || viewportInfo.width < 640}
-              enableBackdropBlur={enableBackdropBlur}
-              onSelectIndex={handleSelectLineupIndex}
-              onInspectActive={handleInspectActive}
-            />
-          </div>
-        )}
+    <MotionConfig reducedMotion="user">
+      <div data-gpu-tier={gpuTier} className="h-dvh w-screen overflow-hidden">
+        <ViewportFrameShell
+          viewportPreset={viewportPreset}
+          isFullscreen={isFullscreen}
+          enableBackdropBlur={enableBackdropBlur}
+          exitFullscreenLabel={t('viewportExitFullscreen')}
+          onExitFullscreen={() => {
+            tactileAudio.playSelectClick();
+            toggleFullscreen();
+          }}
+          onViewportInfoChange={setViewportInfo}
+          themeStyle={themeStyle}
+          header={headerNode}
+        >
+          <AnimatePresence mode="popLayout" initial={false}>
+            {view === 'lineup' && (
+              <motion.div
+                key="lineup"
+                initial={{ opacity: 0, scale: 0.988 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.992 }}
+                transition={{ duration: 0.16, ease: APPLE_EASE }}
+                className="absolute inset-0 h-full w-full overflow-hidden"
+              >
+                {/* Background watermark layer (z-0) strictly BEHIND the transparent 3D Canvas */}
+                <LineupWatermark
+                  model={activeModel}
+                  isNarrowFrame={isCompactViewport}
+                  gpuTier={gpuTier}
+                  isTouchDevice={viewportInfo.isTouchDevice}
+                />
+                {/* 3D WebGL stage (z-10) */}
+                <div className="relative z-10 h-full w-full">
+                  <LineupStage3D
+                    isTouchDevice={viewportInfo.isTouchDevice}
+                    containerAspect={lineupContainerAspect}
+                  />
+                </div>
+                {/* Foreground navigation controls (z-20) */}
+                <LineupOverlayUI
+                  models={IPHONE_CATALOG}
+                  activeIndex={activeIndex}
+                  isNarrowFrame={(isSimulated && viewportPreset === 'phone') || viewportInfo.width < 640}
+                  isTouchDevice={viewportInfo.isTouchDevice}
+                  enableBackdropBlur={enableBackdropBlur}
+                  hasInteracted={hasInteractedLineup}
+                  onInteract={markLineupInteracted}
+                  onSelectIndex={handleSelectLineupIndex}
+                  onInspectActive={handleInspectActive}
+                />
+              </motion.div>
+            )}
 
-        {view === 'detail' && (
-          <DetailSplitView
-            model={activeModel}
-            activeColor={activeDetailColor}
-            modelIndex={activeIndex}
-            totalModels={IPHONE_CATALOG.length}
-            detailTab={detailTab}
-            detailDuoFoldAngle={detailDuoFoldAngle}
-            explodeProgress={explodeProgress}
-            selectedComponentId={selectedComponentId}
-            locale={locale}
-            isCompactViewport={isCompactViewport}
-            enableBackdropBlur={enableBackdropBlur}
-            onBack={() => {
-              tactileAudio.playSelectClick();
-              returnToLineup();
-            }}
-            onPrevModel={() => handleDetailStep(-1)}
-            onNextModel={() => handleDetailStep(1)}
-            onOpenCompare={() => {
-              tactileAudio.playSelectClick();
-              openCompareWithSeed(activeModel.id);
-            }}
-            onSetDetailTab={handleDetailTab}
-            onSelectColor={handleSelectColor}
-            onResetView={() => {
-              tactileAudio.playSelectClick();
-              triggerResetDetailAngle();
-            }}
-            onCommitDuoFoldAngle={setDetailDuoFoldAngle}
-            onCommitExplodeProgress={setExplodeProgress}
-            onClearSelectedComponent={() => {
-              tactileAudio.playSelectClick();
-              selectTeardownComponent(null);
-            }}
-          />
-        )}
+            {view === 'detail' && (
+              <motion.div
+                key="detail"
+                initial={{ opacity: 0, scale: 0.988 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.992 }}
+                transition={{ duration: 0.16, ease: APPLE_EASE }}
+                className="absolute inset-0 h-full w-full overflow-hidden"
+              >
+                <DetailSplitView
+                  model={activeModel}
+                  activeColor={activeDetailColor}
+                  modelIndex={activeIndex}
+                  totalModels={IPHONE_CATALOG.length}
+                  detailTab={detailTab}
+                  detailDuoFoldAngle={detailDuoFoldAngle}
+                  explodeProgress={explodeProgress}
+                  selectedComponentId={selectedComponentId}
+                  locale={locale}
+                  isCompactViewport={isCompactViewport}
+                  enableBackdropBlur={enableBackdropBlur}
+                  gpuTier={gpuTier}
+                  onBack={() => {
+                    tactileAudio.playSelectClick();
+                    returnToLineup();
+                  }}
+                  onPrevModel={() => handleDetailStep(-1)}
+                  onNextModel={() => handleDetailStep(1)}
+                  onOpenCompare={() => {
+                    tactileAudio.playSelectClick();
+                    openCompareWithSeed(activeModel.id);
+                  }}
+                  onSetDetailTab={handleDetailTab}
+                  onSelectColor={handleSelectColor}
+                  onResetView={() => {
+                    tactileAudio.playSelectClick();
+                    triggerResetDetailAngle();
+                  }}
+                  onCommitDuoFoldAngle={setDetailDuoFoldAngle}
+                  onCommitExplodeProgress={setExplodeProgress}
+                  onClearSelectedComponent={() => {
+                    tactileAudio.playSelectClick();
+                    selectTeardownComponent(null);
+                  }}
+                />
+              </motion.div>
+            )}
 
-        {view === 'compare' && (
-          <CompareView
-            models={IPHONE_CATALOG}
-            compareSlots={compareSlots}
-            leftModel={leftModel}
-            leftColor={leftColor}
-            rightModel={rightModel}
-            rightColor={rightColor}
-            showDiffOnly={showDiffOnly}
-            locale={locale}
-            isCompactViewport={isCompactViewport}
-            enableBackdropBlur={enableBackdropBlur}
-            onBack={() => {
-              tactileAudio.playSelectClick();
-              returnToLineup();
-            }}
-            onUpdateSlot={updateCompareSlot}
-            onToggleDiffOnly={() => {
-              tactileAudio.playSelectClick();
-              toggleShowDiffOnly();
-            }}
-          />
-        )}
-      </ViewportFrameShell>
-    </div>
+            {view === 'compare' && (
+              <motion.div
+                key="compare"
+                initial={{ opacity: 0, scale: 0.988 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.992 }}
+                transition={{ duration: 0.16, ease: APPLE_EASE }}
+                className="absolute inset-0 h-full w-full overflow-hidden"
+              >
+                <CompareView
+                  models={IPHONE_CATALOG}
+                  compareSlots={compareSlots}
+                  leftModel={leftModel}
+                  leftColor={leftColor}
+                  rightModel={rightModel}
+                  rightColor={rightColor}
+                  showDiffOnly={showDiffOnly}
+                  locale={locale}
+                  isCompactViewport={isCompactViewport}
+                  enableBackdropBlur={enableBackdropBlur}
+                  onBack={() => {
+                    tactileAudio.playSelectClick();
+                    returnToLineup();
+                  }}
+                  onUpdateSlot={updateCompareSlot}
+                  onSwapSlots={() => {
+                    tactileAudio.playSelectClick();
+                    swapCompareSlots();
+                  }}
+                  onResetAngles={() => {
+                    tactileAudio.playSelectClick();
+                    triggerResetCompareAngles();
+                  }}
+                  onToggleDiffOnly={() => {
+                    tactileAudio.playSelectClick();
+                    toggleShowDiffOnly();
+                  }}
+                />
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </ViewportFrameShell>
+      </div>
+    </MotionConfig>
   );
 }

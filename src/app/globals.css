@@ -97,8 +97,111 @@ input[type='range'].studio-slider::-moz-range-thumb {
   -webkit-backdrop-filter: none !important;
 }
 
+/* ==========================================================================
+   Apple HIG Luxury Minimalist Tokens & Utilities (Phase 1.5)
+   Concentric border radius rule: R_inner = max(0, R_outer - padding)
+   e.g. outer rounded-2xl (16px) + p-3 (12px) -> inner rounded-[4px] / rounded-lg
+   ========================================================================== */
+:root {
+  --hig-ease-apple: cubic-bezier(0.22, 1, 0.36, 1);
+  --hig-radius-card: 16px;
+  --hig-radius-panel: 24px;
+  --hig-inset-highlight: inset 0 1px 0 0 rgba(255, 255, 255, 0.08);
+  --hig-inset-highlight-light: inset 0 1px 0 0 rgba(255, 255, 255, 0.6);
+}
+
+@keyframes studio-shimmer-sweep {
+  0% {
+    transform: translate3d(-100%, 0, 0);
+  }
+  100% {
+    transform: translate3d(100%, 0, 0);
+  }
+}
+
+.studio-shimmer {
+  position: relative;
+  overflow: hidden;
+  background-color: color-mix(in srgb, var(--stage-fg) 6%, transparent);
+}
+
+.studio-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translate3d(-100%, 0, 0);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--stage-fg) 10%, transparent) 50%,
+    transparent 100%
+  );
+  animation: studio-shimmer-sweep 1.85s var(--hig-ease-apple) infinite;
+  will-change: transform;
+}
+
+/* Subtle top inset luminescence for Apple HIG cards & surfaces */
+.hig-card {
+  border: 1px solid var(--stage-border);
+  box-shadow: var(--hig-inset-highlight);
+  background-color: color-mix(in srgb, var(--stage-fg) 3%, transparent);
+}
+
+/* Desktop hover border sheen on Bento highlight cards (disabled on low GPU tier) */
+.bento-card {
+  position: relative;
+  overflow: hidden;
+  --bento-mx: 50%;
+  --bento-my: 50%;
+  --bento-opacity: 0;
+}
+
+.bento-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  opacity: var(--bento-opacity);
+  transition: opacity 260ms var(--hig-ease-apple);
+  background: radial-gradient(
+    220px circle at var(--bento-mx) var(--bento-my),
+    color-mix(in srgb, var(--stage-fg) 11%, transparent) 0%,
+    transparent 68%
+  );
+}
+
+[data-gpu-tier='low'] .bento-card::before {
+  display: none;
+}
+
+/* Subtle dotted underline for Apple technology glossary badges */
+.tech-gloss-trigger {
+  text-decoration: none;
+  border-bottom: 1px dotted color-mix(in srgb, var(--stage-fg) 42%, transparent);
+  transition:
+    border-color 180ms var(--hig-ease-apple),
+    color 180ms var(--hig-ease-apple);
+}
+
+.tech-gloss-trigger:hover,
+.tech-gloss-trigger:focus-visible,
+.tech-gloss-trigger[aria-expanded='true'] {
+  border-bottom-color: var(--stage-fg);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .stage-theme-transition {
     transition-duration: 0.01ms !important;
+  }
+
+  .studio-shimmer::after {
+    animation: none !important;
+    transform: none !important;
+    opacity: 0;
+  }
+
+  .bento-card::before {
+    transition: none !important;
   }
 }

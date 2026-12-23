@@ -2,23 +2,23 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
+import Lenis from 'lenis';
+import { motion } from 'motion/react';
 import { ArrowLeft, ChevronLeft, ChevronRight, Columns2, RotateCcw } from 'lucide-react';
 import type { IPhoneColorVariant, IPhoneModelSpec, TeardownComponentCategory } from '@/types/iphone';
 import type { DetailTab, Locale } from '@/types/showcase';
+import type { GpuQualityTier } from '@/engine3d/performanceTier';
 import { transient3DState } from '@/store/useShowcaseStore';
+import { useTranslation } from '@/i18n/useTranslation';
 import SpecAccordionPanel from './SpecAccordionPanel';
 import TeardownComponentPanel from './TeardownComponentPanel';
+import StudioShimmer from './StudioShimmer';
+
+const TAB_SPRING = { type: 'spring' as const, stiffness: 460, damping: 34 };
 
 const DetailStage3D = dynamic(() => import('@/engine3d/DetailStage3D'), {
   ssr: false,
-  loading: () => (
-    <div className="flex h-full w-full items-center justify-center">
-      <div
-        className="h-7 w-7 animate-spin rounded-full border-2 border-current border-t-transparent opacity-30"
-        aria-label="Loading 3D view"
-      />
-    </div>
-  ),
+  loading: () => <StudioShimmer />,
 });
 
 interface DetailSplitViewProps {
@@ -33,6 +33,7 @@ interface DetailSplitViewProps {
   locale: Locale;
   isCompactViewport: boolean;
   enableBackdropBlur: boolean;
+  gpuTier?: GpuQualityTier;
   onBack: () => void;
   onPrevModel: () => void;
   onNextModel: () => void;
@@ -57,6 +58,7 @@ export default function DetailSplitView({
   locale,
   isCompactViewport,
   enableBackdropBlur,
+  gpuTier = 'medium',
   onBack,
   onPrevModel,
   onNextModel,
@@ -68,7 +70,49 @@ export default function DetailSplitView({
   onCommitExplodeProgress,
   onClearSelectedComponent,
 }: DetailSplitViewProps) {
+  const { t } = useTranslation();
   const isVi = locale === 'vi';
+  const asideRef = useRef<HTMLElement | null>(null);
+  const asideContentRef = useRef<HTMLDivElement | null>(null);
+  const lenisRef = useRef<Lenis | null>(null);
+
+  // Scoped Lenis smooth scroll on the desktop spec pane (disabled on low tier, compact, or reduced-motion)
+  useEffect(() => {
+    if (isCompactViewport || gpuTier === 'low') return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const wrapper = asideRef.current;
+    const content = asideContentRef.current;
+    if (!wrapper || !content) return;
+
+    const lenis = new Lenis({
+      wrapper,
+      content,
+      smoothWheel: true,
+      lerp: 0.1,
+    });
+    lenisRef.current = lenis;
+
+    let rafId = 0;
+    const raf = (time: number) => {
+      lenis.raf(time);
+      rafId = window.requestAnimationFrame(raf);
+    };
+    rafId = window.requestAnimationFrame(raf);
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      lenis.destroy();
+      lenisRef.current = null;
+    };
+  }, [isCompactViewport, gpuTier]);
+
+  useEffect(() => {
+    if (lenisRef.current) {
+      lenisRef.current.scrollTo(0, { immediate: true });
+    } else if (asideRef.current) {
+      asideRef.current.scrollTop = 0;
+    }
+  }, [model.id, selectedComponentId]);
 
   // Local UI drag overrides for zero-stutter 60fps slider scrubbing; falls back to store props when idle
   const [foldDragValue, setFoldDragValue] = useState<number | null>(null);
@@ -180,7 +224,7 @@ export default function DetailSplitView({
           style={pillSurface}
         >
           <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>{isVi ? 'Quay lại' : 'Back'}</span>
+          <span>{t('backToLineup').replace(/^←\s*/, '')}</span>
         </button>
 
         {/* Mini prev/next device stepper inside Detail */}
@@ -272,26 +316,35 @@ export default function DetailSplitView({
             >
               {(
                 [
-                  { id: 'exterior', label: isVi ? 'Ngoại quan' : 'Exterior' },
-                  { id: 'teardown', label: isVi ? 'Bóc tách' : 'Teardown' },
+                  { id: 'exterior', label: t('tabExterior') },
+                  { id: 'teardown', label: t('tabTeardown') },
                 ] as const
               ).map(({ id, label }) => {
                 const active = detailTab === id;
                 return (
-                  <button
+                  <motion.button
                     key={id}
                     type="button"
+                    whileTap={{ scale: 0.97 }}
                     role="tab"
                     aria-selected={active}
                     onClick={() => onSetDetailTab(id)}
-                    className="rounded-full px-4 py-1.5 text-[12px] font-medium tracking-tight transition-all duration-200 focus-visible:outline-none focus-visible:ring-2"
+                    className="relative rounded-full px-4 py-1.5 text-[12px] font-medium tracking-tight transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2"
                     style={{
-                      backgroundColor: active ? 'var(--stage-fg)' : 'transparent',
                       color: active ? 'var(--stage-bg)' : 'var(--stage-secondary)',
                     }}
                   >
-                    {label}
-                  </button>
+                    {active && (
+                      <motion.span
+                        layoutId="detail-tab-active"
+                        transition={TAB_SPRING}
+                        aria-hidden="true"
+                        className="absolute inset-0 rounded-full"
+                        style={{ backgroundColor: 'var(--stage-fg)' }}
+                      />
+                    )}
+                    <span className="relative z-10">{label}</span>
+                  </motion.button>
                 );
               })}
             </div>
@@ -458,28 +511,32 @@ export default function DetailSplitView({
 
         {/* Right Pane: Hardware Specs or Selected Teardown Component Panel */}
         <aside
+          ref={asideRef}
           aria-label="Specifications"
           className={`scrollbar-hide min-h-0 flex-1 overflow-y-auto px-5 py-6 sm:px-8 sm:py-8 ${
             isCompactViewport ? 'w-full' : 'w-1/2'
           }`}
         >
-          {detailTab === 'teardown' && selectedComponent ? (
-            <TeardownComponentPanel
-              component={selectedComponent}
-              locale={locale}
-              backLabel={isVi ? 'Quay lại thông số máy' : 'Back to Device Specs'}
-              layerLabel={isVi ? 'Lớp' : 'Layer'}
-              specsHeading={isVi ? 'Thông số linh kiện' : 'Component Specifications'}
-              onBack={onClearSelectedComponent}
-            />
-          ) : (
-            <SpecAccordionPanel
-              model={model}
-              activeColor={activeColor}
-              isDuoFolded={model.isFoldable ? isDuoFolded : false}
-              locale={locale}
-            />
-          )}
+          <div ref={asideContentRef} className="min-h-full">
+            {detailTab === 'teardown' && selectedComponent ? (
+              <TeardownComponentPanel
+                component={selectedComponent}
+                locale={locale}
+                backLabel={isVi ? 'Quay lại thông số máy' : 'Back to Device Specs'}
+                layerLabel={isVi ? 'Lớp' : 'Layer'}
+                specsHeading={isVi ? 'Thông số linh kiện' : 'Component Specifications'}
+                onBack={onClearSelectedComponent}
+              />
+            ) : (
+              <SpecAccordionPanel
+                model={model}
+                activeColor={activeColor}
+                isDuoFolded={model.isFoldable ? isDuoFolded : false}
+                locale={locale}
+                gpuTier={gpuTier}
+              />
+            )}
+          </div>
         </aside>
       </div>
     </div>

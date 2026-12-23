@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { IPHONE_CATALOG } from '@/data/iphones';
 import {
+  COMPARE_NEUTRAL_PALETTE,
   computeContrastRatio,
   computeRelativeLuminance,
   resolveStageThemeForColor,
@@ -73,5 +74,22 @@ describe('contrastPalette', () => {
     }
 
     expect(variantCount).toBeGreaterThan(100);
+  });
+
+  it('defines COMPARE_NEUTRAL_PALETTE with >= 15:1 textPrimary and WCAG AA accent contrast', () => {
+    const primaryRatio = computeContrastRatio(
+      COMPARE_NEUTRAL_PALETTE.textPrimary,
+      COMPARE_NEUTRAL_PALETTE.backgroundHex
+    );
+    const accentRatio = computeContrastRatio(
+      COMPARE_NEUTRAL_PALETTE.accentText,
+      COMPARE_NEUTRAL_PALETTE.accentBg
+    );
+
+    expect(COMPARE_NEUTRAL_PALETTE.isLightBackground).toBe(false);
+    expect(COMPARE_NEUTRAL_PALETTE.backgroundHex).toBe('#121318');
+    expect(COMPARE_NEUTRAL_PALETTE.floorTintHex).toBe('#181A22');
+    expect(primaryRatio).toBeGreaterThanOrEqual(15);
+    expect(accentRatio).toBeGreaterThanOrEqual(15);
   });
 });

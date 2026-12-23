@@ -108,6 +108,8 @@ describe('performanceTier & adaptive GPU governor', () => {
     expect(ctrl.shouldSleepFrameloop(4200)).toBe(false);
     expect(ctrl.shouldSleepFrameloop(7199)).toBe(false);
     expect(ctrl.shouldSleepFrameloop(7200)).toBe(true);
+    // Active animation guard prevents sleep even well past idle timeout
+    expect(ctrl.shouldSleepFrameloop(12000, true)).toBe(false);
   });
 });
 

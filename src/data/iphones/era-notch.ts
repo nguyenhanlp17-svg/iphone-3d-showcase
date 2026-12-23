@@ -554,7 +554,7 @@ export const ERA_NOTCH_MODELS: IPhoneModelSpec[] = [
     camera: {
       layout: 'dual-vertical-square',
       rearModules: [
-        bt('12MP Wide, ƒ/1.8, OIS, Night mode', '12MP Góc rộng, ƒ/1.8, OIS, Ban đêm'),
+        bt('12MP Wide, ƒ/1.8, OIS, Night mode', '12MP Góc rộng, ƒ/1.8, OIS, Chế độ Ban đêm'),
         bt('12MP Ultra Wide, ƒ/2.4, 120°', '12MP Siêu rộng, ƒ/2.4, 120°'),
       ],
       frontCamera: bt('12MP TrueDepth, ƒ/2.2, 4K60', '12MP TrueDepth, ƒ/2.2, 4K60'),
@@ -944,7 +944,7 @@ export const ERA_NOTCH_MODELS: IPhoneModelSpec[] = [
         bt('12MP Wide, ƒ/1.6, OIS', '12MP Góc rộng, ƒ/1.6, OIS'),
         bt('12MP Ultra Wide, ƒ/2.4, 120°', '12MP Siêu rộng, ƒ/2.4, 120°'),
       ],
-      frontCamera: bt('12MP TrueDepth, ƒ/2.2, Night mode', '12MP TrueDepth, ƒ/2.2, Ban đêm'),
+      frontCamera: bt('12MP TrueDepth, ƒ/2.2, Night mode', '12MP TrueDepth, ƒ/2.2, Chế độ Ban đêm'),
       videoRecording: bt('4K Dolby Vision HDR at 30 fps', '4K Dolby Vision HDR 30 fps'),
     },
     performance: {
@@ -1087,7 +1087,7 @@ export const ERA_NOTCH_MODELS: IPhoneModelSpec[] = [
         bt('12MP Wide, ƒ/1.6, OIS', '12MP Góc rộng, ƒ/1.6, OIS'),
         bt('12MP Ultra Wide, ƒ/2.4, 120°', '12MP Siêu rộng, ƒ/2.4, 120°'),
       ],
-      frontCamera: bt('12MP TrueDepth, ƒ/2.2, Night mode', '12MP TrueDepth, ƒ/2.2, Ban đêm'),
+      frontCamera: bt('12MP TrueDepth, ƒ/2.2, Night mode', '12MP TrueDepth, ƒ/2.2, Chế độ Ban đêm'),
       videoRecording: bt('4K Dolby Vision HDR at 30 fps', '4K Dolby Vision HDR 30 fps'),
     },
     performance: {
@@ -1209,7 +1209,7 @@ export const ERA_NOTCH_MODELS: IPhoneModelSpec[] = [
         bt('12MP Ultra Wide, ƒ/2.4, 120°', '12MP Siêu rộng, ƒ/2.4, 120°'),
         bt('12MP Telephoto 2x, ƒ/2.0 + LiDAR', '12MP Tele 2x, ƒ/2.0 + LiDAR'),
       ],
-      frontCamera: bt('12MP TrueDepth, ƒ/2.2, Night mode', '12MP TrueDepth, ƒ/2.2, Ban đêm'),
+      frontCamera: bt('12MP TrueDepth, ƒ/2.2, Night mode', '12MP TrueDepth, ƒ/2.2, Chế độ Ban đêm'),
       videoRecording: bt('4K Dolby Vision HDR at 60 fps, ProRAW', '4K Dolby Vision HDR 60 fps, ProRAW'),
     },
     performance: {
@@ -1332,7 +1332,7 @@ export const ERA_NOTCH_MODELS: IPhoneModelSpec[] = [
         bt('12MP Ultra Wide, ƒ/2.4, 120°', '12MP Siêu rộng, ƒ/2.4, 120°'),
         bt('12MP Telephoto 2.5x, ƒ/2.2 + LiDAR', '12MP Tele 2.5x, ƒ/2.2 + LiDAR'),
       ],
-      frontCamera: bt('12MP TrueDepth, ƒ/2.2, Night mode', '12MP TrueDepth, ƒ/2.2, Ban đêm'),
+      frontCamera: bt('12MP TrueDepth, ƒ/2.2, Night mode', '12MP TrueDepth, ƒ/2.2, Chế độ Ban đêm'),
       videoRecording: bt('4K Dolby Vision HDR at 60 fps, ProRAW', '4K Dolby Vision HDR 60 fps, ProRAW'),
     },
     performance: {
@@ -1476,8 +1476,8 @@ export const ERA_NOTCH_MODELS: IPhoneModelSpec[] = [
         bt('12MP Wide, ƒ/1.6, sensor-shift OIS', '12MP Góc rộng, ƒ/1.6, chống rung cảm biến'),
         bt('12MP Ultra Wide, ƒ/2.4, 120°', '12MP Siêu rộng, ƒ/2.4, 120°'),
       ],
-      frontCamera: bt('12MP TrueDepth, ƒ/2.2, Cinematic', '12MP TrueDepth, ƒ/2.2, Điện ảnh'),
-      videoRecording: bt('4K Dolby Vision HDR at 60 fps, Cinematic 1080p', '4K Dolby Vision 60 fps, Điện ảnh 1080p'),
+      frontCamera: bt('12MP TrueDepth, ƒ/2.2, Cinematic', '12MP TrueDepth, ƒ/2.2, Chế độ Điện ảnh (Cinematic)'),
+      videoRecording: bt('4K Dolby Vision HDR at 60 fps, Cinematic 1080p', '4K Dolby Vision 60 fps, Chế độ Điện ảnh (Cinematic) 1080p'),
     },
     performance: {
       chipName: 'Apple A15 Bionic',
@@ -1619,8 +1619,8 @@ export const ERA_NOTCH_MODELS: IPhoneModelSpec[] = [
         bt('12MP Wide, ƒ/1.6, sensor-shift OIS', '12MP Góc rộng, ƒ/1.6, chống rung cảm biến'),
         bt('12MP Ultra Wide, ƒ/2.4, 120°', '12MP Siêu rộng, ƒ/2.4, 120°'),
       ],
-      frontCamera: bt('12MP TrueDepth, ƒ/2.2, Cinematic', '12MP TrueDepth, ƒ/2.2, Điện ảnh'),
-      videoRecording: bt('4K Dolby Vision HDR at 60 fps, Cinematic 1080p', '4K Dolby Vision 60 fps, Điện ảnh 1080p'),
+      frontCamera: bt('12MP TrueDepth, ƒ/2.2, Cinematic', '12MP TrueDepth, ƒ/2.2, Chế độ Điện ảnh (Cinematic)'),
+      videoRecording: bt('4K Dolby Vision HDR at 60 fps, Cinematic 1080p', '4K Dolby Vision 60 fps, Chế độ Điện ảnh (Cinematic) 1080p'),
     },
     performance: {
       chipName: 'Apple A15 Bionic',
@@ -1752,7 +1752,7 @@ export const ERA_NOTCH_MODELS: IPhoneModelSpec[] = [
         bt('12MP Ultra Wide, ƒ/1.8, Macro', '12MP Siêu rộng, ƒ/1.8, Macro'),
         bt('12MP Telephoto 3x, ƒ/2.8 + LiDAR', '12MP Tele 3x, ƒ/2.8 + LiDAR'),
       ],
-      frontCamera: bt('12MP TrueDepth, ƒ/2.2, Cinematic', '12MP TrueDepth, ƒ/2.2, Điện ảnh'),
+      frontCamera: bt('12MP TrueDepth, ƒ/2.2, Cinematic', '12MP TrueDepth, ƒ/2.2, Chế độ Điện ảnh (Cinematic)'),
       videoRecording: bt('4K ProRes 30 fps, Dolby Vision 60 fps', '4K ProRes 30 fps, Dolby Vision 60 fps'),
     },
     performance: {
@@ -1886,7 +1886,7 @@ export const ERA_NOTCH_MODELS: IPhoneModelSpec[] = [
         bt('12MP Ultra Wide, ƒ/1.8, Macro', '12MP Siêu rộng, ƒ/1.8, Macro'),
         bt('12MP Telephoto 3x, ƒ/2.8 + LiDAR', '12MP Tele 3x, ƒ/2.8 + LiDAR'),
       ],
-      frontCamera: bt('12MP TrueDepth, ƒ/2.2, Cinematic', '12MP TrueDepth, ƒ/2.2, Điện ảnh'),
+      frontCamera: bt('12MP TrueDepth, ƒ/2.2, Cinematic', '12MP TrueDepth, ƒ/2.2, Chế độ Điện ảnh (Cinematic)'),
       videoRecording: bt('4K ProRes 30 fps, Dolby Vision 60 fps', '4K ProRes 30 fps, Dolby Vision 60 fps'),
     },
     performance: {
@@ -2031,7 +2031,7 @@ export const ERA_NOTCH_MODELS: IPhoneModelSpec[] = [
         bt('12MP Ultra Wide, ƒ/2.4, 120°', '12MP Siêu rộng, ƒ/2.4, 120°'),
       ],
       frontCamera: bt('12MP TrueDepth, ƒ/1.9, Autofocus', '12MP TrueDepth, ƒ/1.9, Lấy nét tự động'),
-      videoRecording: bt('4K Dolby Vision 60 fps, Action mode', '4K Dolby Vision 60 fps, Chế độ Hành động'),
+      videoRecording: bt('4K Dolby Vision 60 fps, Action mode', '4K Dolby Vision 60 fps, Chế độ Hành động (Action mode)'),
     },
     performance: {
       chipName: 'Apple A15 Bionic',
@@ -2174,7 +2174,7 @@ export const ERA_NOTCH_MODELS: IPhoneModelSpec[] = [
         bt('12MP Ultra Wide, ƒ/2.4, 120°', '12MP Siêu rộng, ƒ/2.4, 120°'),
       ],
       frontCamera: bt('12MP TrueDepth, ƒ/1.9, Autofocus', '12MP TrueDepth, ƒ/1.9, Lấy nét tự động'),
-      videoRecording: bt('4K Dolby Vision 60 fps, Action mode', '4K Dolby Vision 60 fps, Chế độ Hành động'),
+      videoRecording: bt('4K Dolby Vision 60 fps, Action mode', '4K Dolby Vision 60 fps, Chế độ Hành động (Action mode)'),
     },
     performance: {
       chipName: 'Apple A15 Bionic',
@@ -2295,7 +2295,7 @@ export const ERA_NOTCH_MODELS: IPhoneModelSpec[] = [
       wifiBluetooth: 'Wi-Fi 6, Bluetooth 5.3, NFC',
       biometrics: 'Face ID',
       waterResistance: 'IP68 (6m / 30 min)',
-      frameMaterial: bt('Contoured aluminum + Action Button', 'Nhôm bo cạnh + nút Tác vụ'),
+      frameMaterial: bt('Contoured aluminum + Action Button', 'Nhôm bo cạnh + nút Tác vụ (Action Button)'),
     },
     teardownComponents: buildTeardownComponents({
       displaySizeInches: 6.1,

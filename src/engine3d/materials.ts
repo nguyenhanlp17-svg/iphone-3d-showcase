@@ -5,10 +5,110 @@ import type {
   IPhoneModelSpec,
 } from '@/types/iphone';
 import type { QualityTierBudget } from './performanceTier';
+import { renderEraIosLockScreen } from './iosLockScreenRenderer';
 
 let cachedLensTexture: THREE.CanvasTexture | null = null;
 let cachedContactShadowTexture: THREE.CanvasTexture | null = null;
 let cachedFloorSweepTexture: THREE.CanvasTexture | null = null;
+let cachedBrushedTitaniumBump: THREE.CanvasTexture | null = null;
+let cachedBrushedTitaniumRough: THREE.CanvasTexture | null = null;
+let cachedAnodizedGrainBump: THREE.CanvasTexture | null = null;
+let cachedMatteGlassGrainBump: THREE.CanvasTexture | null = null;
+
+function createMicroGrainCanvasTexture(
+  mode: 'brushed-bump' | 'brushed-rough' | 'anodized' | 'matte-glass'
+): THREE.CanvasTexture | null {
+  if (typeof document === 'undefined') return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+
+  let seed =
+    mode === 'brushed-bump' ? 1337 : mode === 'brushed-rough' ? 2718 : mode === 'anodized' ? 4242 : 9001;
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+
+  if (mode === 'brushed-bump' || mode === 'brushed-rough') {
+    const base = mode === 'brushed-rough' ? 190 : 128;
+    ctx.fillStyle = `rgb(${base},${base},${base})`;
+    ctx.fillRect(0, 0, 256, 256);
+    for (let y = 0; y < 256; y++) {
+      const delta = Math.round((rand() - 0.5) * (mode === 'brushed-rough' ? 38 : 26));
+      const v = Math.max(0, Math.min(255, base + delta));
+      ctx.fillStyle = `rgb(${v},${v},${v})`;
+      ctx.fillRect(0, y, 256, 1);
+      // Subtle interrupted fine machining streaks
+      if (rand() > 0.55) {
+        const sx = Math.floor(rand() * 220);
+        const sw = 18 + Math.floor(rand() * 64);
+        const sv = Math.max(0, Math.min(255, v + Math.round((rand() - 0.5) * 28)));
+        ctx.fillStyle = `rgb(${sv},${sv},${sv})`;
+        ctx.fillRect(sx, y, sw, 1);
+      }
+    }
+  } else {
+    const img = ctx.createImageData(256, 256);
+    const data = img.data;
+    const amp = mode === 'anodized' ? 18 : 10;
+    for (let i = 0; i < data.length; i += 4) {
+      const v = Math.max(0, Math.min(255, 128 + Math.round((rand() - 0.5) * amp)));
+      data[i] = v;
+      data[i + 1] = v;
+      data[i + 2] = v;
+      data[i + 3] = 255;
+    }
+    ctx.putImageData(img, 0, 0);
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(mode === 'matte-glass' ? 2 : 1, mode === 'matte-glass' ? 4 : 3);
+  tex.needsUpdate = true;
+  tex.userData.sharedTexture = true;
+  return tex;
+}
+
+/**
+ * Shared procedural micro-grain bump texture for brushed titanium frames.
+ * Returns null safely in headless environments without 2D canvas.
+ */
+export function getBrushedTitaniumBumpMap(): THREE.CanvasTexture | null {
+  if (cachedBrushedTitaniumBump) return cachedBrushedTitaniumBump;
+  cachedBrushedTitaniumBump = createMicroGrainCanvasTexture('brushed-bump');
+  return cachedBrushedTitaniumBump;
+}
+
+/**
+ * Shared procedural micro-grain roughness texture for brushed titanium frames.
+ */
+export function getBrushedTitaniumRoughnessMap(): THREE.CanvasTexture | null {
+  if (cachedBrushedTitaniumRough) return cachedBrushedTitaniumRough;
+  cachedBrushedTitaniumRough = createMicroGrainCanvasTexture('brushed-rough');
+  return cachedBrushedTitaniumRough;
+}
+
+/**
+ * Shared procedural anodized aluminum micro-grain bump map.
+ */
+export function getAnodizedGrainBumpMap(): THREE.CanvasTexture | null {
+  if (cachedAnodizedGrainBump) return cachedAnodizedGrainBump;
+  cachedAnodizedGrainBump = createMicroGrainCanvasTexture('anodized');
+  return cachedAnodizedGrainBump;
+}
+
+/**
+ * Shared procedural frosted matte glass micro-etch bump map.
+ */
+export function getMatteGlassGrainBumpMap(): THREE.CanvasTexture | null {
+  if (cachedMatteGlassGrainBump) return cachedMatteGlassGrainBump;
+  cachedMatteGlassGrainBump = createMicroGrainCanvasTexture('matte-glass');
+  return cachedMatteGlassGrainBump;
+}
 
 function isTitaniumProfile(profile: ChassisProfile): boolean {
   return (
@@ -101,14 +201,30 @@ export function createChassisMaterial(
     });
   }
 
-  return new THREE.MeshPhysicalMaterial({
+  const titaniumBump = titanium ? getBrushedTitaniumBumpMap() : null;
+  const titaniumRough = titanium ? getBrushedTitaniumRoughnessMap() : null;
+  const anodizedBump = !steel && !titanium ? getAnodizedGrainBumpMap() : null;
+
+  const params: THREE.MeshPhysicalMaterialParameters = {
     color: new THREE.Color(color.railHex),
     metalness,
     roughness,
     clearcoat: steel ? 0.55 : titanium ? 0.18 : 0.25,
     clearcoatRoughness: steel ? 0.08 : 0.24,
-    envMapIntensity: steel ? 1.25 : 0.95,
-  });
+    envMapIntensity: steel ? 1.25 : titanium ? 1.05 : 0.95,
+  };
+  if (titaniumBump) {
+    params.bumpMap = titaniumBump;
+    params.bumpScale = 0.0018;
+  } else if (anodizedBump) {
+    params.bumpMap = anodizedBump;
+    params.bumpScale = 0.0009;
+  }
+  if (titaniumRough) {
+    params.roughnessMap = titaniumRough;
+  }
+
+  return new THREE.MeshPhysicalMaterial(params);
 }
 
 /**
@@ -154,14 +270,22 @@ export function createBackBodyMaterial(
     });
   }
 
-  return new THREE.MeshPhysicalMaterial({
+  const backParams: THREE.MeshPhysicalMaterialParameters = {
     color: new THREE.Color(color.bodyHex),
     metalness,
     roughness,
     clearcoat: matte ? 0.26 : 0.95,
     clearcoatRoughness: matte ? 0.36 : 0.05,
-    envMapIntensity: matte ? 0.72 : 1.15,
-  });
+    envMapIntensity: matte ? 0.78 : 1.18,
+  };
+  if (matte) {
+    const grain = getMatteGlassGrainBumpMap();
+    if (grain) {
+      backParams.bumpMap = grain;
+      backParams.bumpScale = 0.0007;
+    }
+  }
+  return new THREE.MeshPhysicalMaterial(backParams);
 }
 
 /**
@@ -186,6 +310,37 @@ export function createGlassMaterial(
     clearcoat: 0.9,
     clearcoatRoughness: 0.06,
     envMapIntensity: 1.2,
+  });
+}
+
+/**
+ * Multi-layer optical iridescent sapphire lens coat (#1a2b4c / #281e45)
+ * used inside 3-stage camera barrels.
+ */
+export function createOpticalLensCoatMaterial(
+  budget: QualityTierBudget
+): THREE.MeshStandardMaterial | THREE.MeshPhysicalMaterial {
+  const lensTex = getCameraLensTexture();
+  if (budget.tier === 'low') {
+    return new THREE.MeshStandardMaterial({
+      color: new THREE.Color('#1a2b4c'),
+      map: lensTex,
+      roughness: 0.09,
+      metalness: 0.38,
+    });
+  }
+  return new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color('#1a2b4c'),
+    map: lensTex,
+    roughness: 0.05,
+    metalness: 0.32,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.03,
+    iridescence: 0.85,
+    iridescenceIOR: 1.48,
+    sheen: 0.25,
+    sheenColor: new THREE.Color('#281e45'),
+    envMapIntensity: 1.45,
   });
 }
 
@@ -240,136 +395,7 @@ export function createScreenWallpaperTexture(
   const ctx = canvas.getContext('2d');
 
   if (ctx) {
-    const [g0, g1, g2] = color.wallpaperGradient;
-    const isLightBase = hexLuminance(g0) > 0.58 && hexLuminance(g1) > 0.52;
-
-    // 1. Base vertical silk gradient
-    const bgGrad = ctx.createLinearGradient(0, 0, width * 0.35, height);
-    bgGrad.addColorStop(0, g0);
-    bgGrad.addColorStop(0.54, g1);
-    bgGrad.addColorStop(1, g2);
-    ctx.fillStyle = bgGrad;
-    ctx.fillRect(0, 0, width, height);
-
-    // 2. Flowing layered keynote silk ribbons (deterministic seed per model+color)
-    let seed = 0;
-    const seedStr = `${model.id}:${color.id}:${variant}`;
-    for (let i = 0; i < seedStr.length; i++) {
-      seed = (seed * 31 + seedStr.charCodeAt(i)) >>> 0;
-    }
-    const rand = () => {
-      seed = (seed * 1664525 + 1013904223) >>> 0;
-      return seed / 4294967296;
-    };
-
-    ctx.save();
-    ctx.globalCompositeOperation = 'screen';
-    const orbColors = [g1, g2, g0, '#ffffff'];
-    for (let i = 0; i < 4; i++) {
-      const ox = (0.18 + rand() * 0.64) * width;
-      const oy = (0.22 + rand() * 0.62) * height;
-      const r = Math.max(width, height) * (0.34 + rand() * 0.24);
-      const rg = ctx.createRadialGradient(ox, oy, 0, ox, oy, r);
-      rg.addColorStop(0, i === 3 ? 'rgba(255,255,255,0.20)' : `${orbColors[i]}cc`);
-      rg.addColorStop(0.55, `${orbColors[i]}44`);
-      rg.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = rg;
-      ctx.fillRect(0, 0, width, height);
-    }
-    ctx.restore();
-
-    // 3. Sculpted glowing glass arc sweeping across lower half
-    ctx.save();
-    ctx.beginPath();
-    ctx.moveTo(-width * 0.1, height * 0.62);
-    ctx.bezierCurveTo(
-      width * 0.25,
-      height * (0.38 + rand() * 0.08),
-      width * 0.72,
-      height * (0.76 - rand() * 0.08),
-      width * 1.1,
-      height * 0.44
-    );
-    ctx.lineTo(width * 1.1, height * 1.1);
-    ctx.lineTo(-width * 0.1, height * 1.1);
-    ctx.closePath();
-
-    const waveGrad = ctx.createLinearGradient(0, height * 0.35, width, height);
-    waveGrad.addColorStop(0, 'rgba(255,255,255,0.16)');
-    waveGrad.addColorStop(0.45, `${g2}66`);
-    waveGrad.addColorStop(1, 'rgba(0,0,0,0.24)');
-    ctx.fillStyle = waveGrad;
-    ctx.fill();
-
-    // Crisp specular edge along the curve
-    ctx.strokeStyle = isLightBase ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.24)';
-    ctx.lineWidth = Math.max(1.2, width * 0.004);
-    ctx.stroke();
-    ctx.restore();
-
-    // 4. Subtle second upper ribbon arc
-    ctx.save();
-    ctx.beginPath();
-    ctx.moveTo(-width * 0.1, height * 0.34);
-    ctx.bezierCurveTo(
-      width * 0.32,
-      height * (0.18 + rand() * 0.08),
-      width * 0.66,
-      height * (0.50 + rand() * 0.05),
-      width * 1.1,
-      height * 0.26
-    );
-    ctx.strokeStyle = isLightBase ? 'rgba(255,255,255,0.34)' : 'rgba(255,255,255,0.18)';
-    ctx.lineWidth = Math.max(1, width * 0.003);
-    ctx.stroke();
-    ctx.restore();
-
-    // 5. Soft edge vignette to blend seamlessly into dark OLED bezel
-    const vig = ctx.createRadialGradient(
-      width * 0.5,
-      height * 0.48,
-      Math.min(width, height) * 0.26,
-      width * 0.5,
-      height * 0.5,
-      Math.max(width, height) * 0.72
-    );
-    vig.addColorStop(0, 'rgba(0,0,0,0)');
-    vig.addColorStop(1, isLightBase ? 'rgba(18,22,30,0.18)' : 'rgba(0,0,0,0.34)');
-    ctx.fillStyle = vig;
-    ctx.fillRect(0, 0, width, height);
-
-    // 6. Clean Apple Lock Screen clock "9:41" (no cluttered badges/text)
-    const inkColor = isLightBase ? 'rgba(16, 18, 24, 0.84)' : 'rgba(255, 255, 255, 0.90)';
-    // On foldable inner panoramic canvas, anchor clock inside right pane (0.75) so the spine hinge never splits digits
-    const clockX = variant === 'inner' ? width * 0.75 : width * 0.5;
-    const clockY = variant === 'inner' ? height * 0.30 : height * 0.24;
-    const clockSize = variant === 'inner' ? Math.round(height * 0.165) : Math.round(width * 0.255);
-
-    ctx.fillStyle = inkColor;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = `600 ${clockSize}px -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", sans-serif`;
-    ctx.fillText('9:41', clockX, clockY);
-
-    // Minimalist subtle date line above clock
-    const dateSize = Math.max(9, Math.round(clockSize * 0.19));
-    ctx.font = `500 ${dateSize}px -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", sans-serif`;
-    ctx.globalAlpha = 0.78;
-    ctx.fillText(model.releaseYear.toString(), clockX, clockY - clockSize * 0.62);
-    ctx.globalAlpha = 1;
-
-    // Minimal bottom home indicator bar (modern gesture era only)
-    if (model.display.cutoutType !== 'bezel-home') {
-      const barW = variant === 'inner' ? width * 0.18 : width * 0.34;
-      const barH = Math.max(2.5, height * 0.0065);
-      const barX = clockX - barW * 0.5;
-      const barY = height - barH * 3.1;
-      ctx.fillStyle = isLightBase ? 'rgba(16,18,24,0.42)' : 'rgba(255,255,255,0.68)';
-      ctx.beginPath();
-      const br = barH * 0.5;
-      ctx.roundRect(barX, barY, barW, barH, br);
-      ctx.fill();
-    }
+    renderEraIosLockScreen(ctx, width, height, model, color, variant);
   }
 
   const texture = new THREE.CanvasTexture(canvas);

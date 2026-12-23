@@ -4,6 +4,7 @@ import type {
   IPhoneColorVariant,
   IPhoneModelSpec,
 } from '@/types/iphone';
+import { buildAppleLogoMesh } from './appleLogoGeometry';
 import { MM_TO_UNIT } from './constants';
 import { buildFoldableDuoGroup, updateDuoColorFinish } from './duoFoldBuilder';
 import {
@@ -15,8 +16,8 @@ import {
   applyColorToStandardMaterial,
   createBackBodyMaterial,
   createChassisMaterial,
+  createOpticalLensCoatMaterial,
   createScreenWallpaperTexture,
-  getCameraLensTexture,
   isLightBodyColor,
 } from './materials';
 import type { QualityTierBudget } from './performanceTier';
@@ -61,18 +62,35 @@ function addLensUnit(
   outerRadius: number,
   height: number,
   ringMat: THREE.Material,
-  lensMat: THREE.Material
+  barrelMat: THREE.Material,
+  lensMat: THREE.Material,
+  radialSegments = 24
 ): void {
-  const ringGeo = new THREE.CylinderGeometry(outerRadius, outerRadius * 1.04, height, 24);
+  // Layer 1: Chamfered metal bezel ring
+  const ringGeo = new THREE.CylinderGeometry(outerRadius, outerRadius * 1.05, height, radialSegments);
   const ring = new THREE.Mesh(ringGeo, ringMat);
   ring.rotation.x = Math.PI * 0.5;
   ring.position.set(x, y, z - height * 0.5);
   parent.add(ring);
 
-  const glassGeo = new THREE.CircleGeometry(outerRadius * 0.8, 24);
+  // Layer 2: Matte dark optical barrel
+  const barrelH = height * 0.72;
+  const barrelGeo = new THREE.CylinderGeometry(
+    outerRadius * 0.84,
+    outerRadius * 0.86,
+    barrelH,
+    radialSegments
+  );
+  const barrel = new THREE.Mesh(barrelGeo, barrelMat);
+  barrel.rotation.x = Math.PI * 0.5;
+  barrel.position.set(x, y, z - height + barrelH * 0.3);
+  parent.add(barrel);
+
+  // Layer 3: Recessed iridescent sapphire lens element
+  const glassGeo = new THREE.CircleGeometry(outerRadius * 0.74, radialSegments);
   const glass = new THREE.Mesh(glassGeo, lensMat);
   glass.rotation.y = Math.PI;
-  glass.position.set(x, y, z - height - 0.0015);
+  glass.position.set(x, y, z - height - 0.0018);
   parent.add(glass);
 }
 
@@ -109,7 +127,10 @@ function buildRearCameraAssembly(
   backZ: number,
   plateauMat: THREE.Material,
   ringMat: THREE.Material,
-  lensMat: THREE.Material
+  barrelMat: THREE.Material,
+  lensMat: THREE.Material,
+  radialSegments = 24,
+  bevelSegments = 4
 ): THREE.Group {
   const camGroup = new THREE.Group();
   camGroup.name = 'camera-island';
@@ -131,13 +152,13 @@ function buildRearCameraAssembly(
         bevelEnabled: true,
         bevelSize: 0.006,
         bevelThickness: 0.006,
-        bevelSegments: 4,
+        bevelSegments,
       });
       geo.center();
       const plateau = new THREE.Mesh(geo, plateauMat);
       plateau.position.set(0, topAnchorY - 0.18, backZ - barD * 0.5);
       camGroup.add(plateau);
-      addLensUnit(camGroup, barW * 0.30, topAnchorY - 0.18, backZ - barD, 0.068, 0.018, ringMat, lensMat);
+      addLensUnit(camGroup, barW * 0.30, topAnchorY - 0.18, backZ - barD, 0.068, 0.018, ringMat, barrelMat, lensMat, radialSegments);
       addDot(camGroup, -barW * 0.28, topAnchorY - 0.18, backZ - barD, 0.022, '#f5ecd4', '#ffefcc');
       addDot(camGroup, -barW * 0.18, topAnchorY - 0.18, backZ - barD, 0.011, '#121317');
       return camGroup;
@@ -146,7 +167,7 @@ function buildRearCameraAssembly(
     const r = model.id === 'iphone-16e' || model.id === 'iphone-17e' ? 0.062 : 0.048;
     const x = rearLeftX - Math.max(0.115, width * 0.175);
     const y = topAnchorY - Math.max(0.12, width * 0.18);
-    addLensUnit(camGroup, x, y, backZ, r, 0.018, ringMat, lensMat);
+    addLensUnit(camGroup, x, y, backZ, r, 0.018, ringMat, barrelMat, lensMat, radialSegments);
     addDot(camGroup, x - r * 1.95, y, backZ, 0.018, '#f4ebd4', '#ffefc4');
     addDot(camGroup, x - r * 1.25, y, backZ, 0.009, '#121417');
     return camGroup;
@@ -163,14 +184,14 @@ function buildRearCameraAssembly(
       bevelEnabled: true,
       bevelSize: 0.005,
       bevelThickness: 0.005,
-      bevelSegments: 4,
+      bevelSegments,
     });
     geo.center();
     const pill = new THREE.Mesh(geo, plateauMat);
     pill.position.set(x, y, backZ - pd * 0.5);
     camGroup.add(pill);
-    addLensUnit(camGroup, x + 0.056, y, backZ - pd, 0.044, 0.012, ringMat, lensMat);
-    addLensUnit(camGroup, x - 0.056, y, backZ - pd, 0.044, 0.012, ringMat, lensMat);
+    addLensUnit(camGroup, x + 0.056, y, backZ - pd, 0.044, 0.012, ringMat, barrelMat, lensMat, radialSegments);
+    addLensUnit(camGroup, x - 0.056, y, backZ - pd, 0.044, 0.012, ringMat, barrelMat, lensMat, radialSegments);
     addDot(camGroup, x - pw * 0.5 - 0.048, y, backZ, 0.018, '#f4ebd4', '#ffefc4');
     return camGroup;
   }
@@ -190,7 +211,7 @@ function buildRearCameraAssembly(
       bevelEnabled: true,
       bevelSize: 0.006,
       bevelThickness: 0.006,
-      bevelSegments: 4,
+      bevelSegments,
     });
     geo.center();
     const pill = new THREE.Mesh(geo, plateauMat);
@@ -199,8 +220,8 @@ function buildRearCameraAssembly(
 
     const lr = isModern16 ? 0.056 : 0.046;
     const offset = isModern16 ? 0.078 : 0.068;
-    addLensUnit(camGroup, x, y + offset, backZ - pd, lr, 0.016, ringMat, lensMat);
-    addLensUnit(camGroup, x, y - offset, backZ - pd, lr, 0.016, ringMat, lensMat);
+    addLensUnit(camGroup, x, y + offset, backZ - pd, lr, 0.016, ringMat, barrelMat, lensMat, radialSegments);
+    addLensUnit(camGroup, x, y - offset, backZ - pd, lr, 0.016, ringMat, barrelMat, lensMat, radialSegments);
     if (isModern16) {
       addDot(camGroup, x - pw * 0.5 - 0.058, y, backZ, 0.021, '#f7eed6', '#ffefc4');
     } else {
@@ -219,7 +240,7 @@ function buildRearCameraAssembly(
       bevelEnabled: true,
       bevelSize: 0.007,
       bevelThickness: 0.007,
-      bevelSegments: 4,
+      bevelSegments,
     });
     geo.center();
     const bump = new THREE.Mesh(geo, plateauMat);
@@ -229,13 +250,13 @@ function buildRearCameraAssembly(
     const lr = sq * 0.21;
     const d = sq * 0.245;
     if (layout === 'dual-diagonal-square') {
-      addLensUnit(camGroup, x + d, y + d, backZ - pd, lr, 0.018, ringMat, lensMat);
-      addLensUnit(camGroup, x - d, y - d, backZ - pd, lr, 0.018, ringMat, lensMat);
+      addLensUnit(camGroup, x + d, y + d, backZ - pd, lr, 0.018, ringMat, barrelMat, lensMat, radialSegments);
+      addLensUnit(camGroup, x - d, y - d, backZ - pd, lr, 0.018, ringMat, barrelMat, lensMat, radialSegments);
       addDot(camGroup, x - d, y + d, backZ - pd, 0.02, '#f7eed6', '#ffefc4');
       addDot(camGroup, x + d, y - d, backZ - pd, 0.011, '#121318');
     } else {
-      addLensUnit(camGroup, x + d * 0.85, y + d, backZ - pd, lr, 0.017, ringMat, lensMat);
-      addLensUnit(camGroup, x + d * 0.85, y - d, backZ - pd, lr, 0.017, ringMat, lensMat);
+      addLensUnit(camGroup, x + d * 0.85, y + d, backZ - pd, lr, 0.017, ringMat, barrelMat, lensMat, radialSegments);
+      addLensUnit(camGroup, x + d * 0.85, y - d, backZ - pd, lr, 0.017, ringMat, barrelMat, lensMat, radialSegments);
       addDot(camGroup, x - d * 0.9, y + d * 0.65, backZ - pd, 0.02, '#f7eed6', '#ffefc4');
       addDot(camGroup, x - d * 0.9, y - d * 0.65, backZ - pd, 0.011, '#121318');
     }
@@ -253,7 +274,7 @@ function buildRearCameraAssembly(
       bevelEnabled: true,
       bevelSize: 0.008,
       bevelThickness: 0.008,
-      bevelSegments: 5,
+      bevelSegments: Math.max(2, bevelSegments),
     });
     geo.center();
     const plateau = new THREE.Mesh(geo, plateauMat);
@@ -263,9 +284,9 @@ function buildRearCameraAssembly(
     // Classic triangular Pro triple lenses clustered cleanly on the left side of the bar
     const clusterX = barW * 0.24;
     const lr = 0.069;
-    addLensUnit(camGroup, clusterX + 0.095, y + 0.092, backZ - barD, lr, 0.022, ringMat, lensMat);
-    addLensUnit(camGroup, clusterX + 0.095, y - 0.092, backZ - barD, lr, 0.022, ringMat, lensMat);
-    addLensUnit(camGroup, clusterX - 0.072, y, backZ - barD, lr, 0.022, ringMat, lensMat);
+    addLensUnit(camGroup, clusterX + 0.095, y + 0.092, backZ - barD, lr, 0.022, ringMat, barrelMat, lensMat, radialSegments);
+    addLensUnit(camGroup, clusterX + 0.095, y - 0.092, backZ - barD, lr, 0.022, ringMat, barrelMat, lensMat, radialSegments);
+    addLensUnit(camGroup, clusterX - 0.072, y, backZ - barD, lr, 0.022, ringMat, barrelMat, lensMat, radialSegments);
 
     // Flash + LiDAR neatly positioned on opposite end of the Pro bar
     addDot(camGroup, -barW * 0.31, y + 0.088, backZ - barD, 0.025, '#f7eed6', '#ffefc4');
@@ -284,7 +305,7 @@ function buildRearCameraAssembly(
     bevelEnabled: true,
     bevelSize: 0.008,
     bevelThickness: 0.008,
-    bevelSegments: 5,
+    bevelSegments: Math.max(2, bevelSegments),
   });
   geo.center();
   const bump = new THREE.Mesh(geo, plateauMat);
@@ -293,9 +314,9 @@ function buildRearCameraAssembly(
 
   const lr = sq * 0.195;
   const d = sq * 0.255;
-  addLensUnit(camGroup, x + d, y + d, backZ - pd, lr, 0.022, ringMat, lensMat);
-  addLensUnit(camGroup, x + d, y - d, backZ - pd, lr, 0.022, ringMat, lensMat);
-  addLensUnit(camGroup, x - d * 0.92, y, backZ - pd, lr, 0.022, ringMat, lensMat);
+  addLensUnit(camGroup, x + d, y + d, backZ - pd, lr, 0.022, ringMat, barrelMat, lensMat, radialSegments);
+  addLensUnit(camGroup, x + d, y - d, backZ - pd, lr, 0.022, ringMat, barrelMat, lensMat, radialSegments);
+  addLensUnit(camGroup, x - d * 0.92, y, backZ - pd, lr, 0.022, ringMat, barrelMat, lensMat, radialSegments);
 
   addDot(camGroup, x - d * 0.92, y + d * 1.05, backZ - pd, 0.023, '#f7eed6', '#ffefc4');
   // LiDAR scanner dot on 12 Pro+
@@ -406,20 +427,21 @@ export function buildIphoneExteriorGroup(
   backMesh.position.z = -depth * 0.502;
   root.add(backMesh);
 
-  // Classic unibody antenna bands (iPhone 6 / 6s / SE1 / 7)
-  let antennaMat: THREE.MeshStandardMaterial | undefined;
-  const hasAntennaBands =
+  // Classic unibody antenna bands (iPhone 6 / 6s / SE1 / 7) + side frame segmented antenna bands
+  const hasBackAntennaBands =
     model.id === 'iphone-6' ||
     model.id === 'iphone-6-plus' ||
     model.id === 'iphone-6s' ||
     model.id === 'iphone-6s-plus' ||
     model.id === 'iphone-se-1';
-  if (hasAntennaBands) {
-    antennaMat = new THREE.MeshStandardMaterial({
-      color: new THREE.Color(color.railHex).lerp(new THREE.Color(lightBody ? '#d8d9dd' : '#2a2c32'), 0.45),
-      roughness: 0.48,
-      metalness: 0.12,
-    });
+
+  const antennaMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color(color.railHex).lerp(new THREE.Color(lightBody ? '#d8d9dd' : '#26282e'), 0.42),
+    roughness: 0.46,
+    metalness: 0.14,
+  });
+
+  if (hasBackAntennaBands) {
     for (const bandY of [height * 0.34, -height * 0.34]) {
       const band = new THREE.Mesh(new THREE.PlaneGeometry(width - 0.032, 0.018), antennaMat);
       band.rotation.y = Math.PI;
@@ -428,19 +450,41 @@ export function buildIphoneExteriorGroup(
     }
   }
 
-  // Minimal centered circular back logo mark (clean glass specular disc)
-  const logoDisc = new THREE.Mesh(new THREE.CircleGeometry(Math.min(0.092, width * 0.12), 28), logoMat);
-  logoDisc.rotation.y = Math.PI;
-  logoDisc.position.set(0, model.order >= 14 ? 0.0 : height * 0.12, -depth * 0.505);
-  root.add(logoDisc);
+  // Segmented frame antenna bands on left/right/top/bottom rails (X -> 18 Pro)
+  const sideBandGeo = new THREE.BoxGeometry(0.006, 0.014, depth * 0.72);
+  for (const side of [-1, 1]) {
+    for (const by of [height * 0.36, -height * 0.36]) {
+      const sBand = new THREE.Mesh(sideBandGeo, antennaMat);
+      sBand.position.set(side * (width * 0.5 + 0.0006), by, 0);
+      root.add(sBand);
+    }
+  }
+  const topBotBandGeo = new THREE.BoxGeometry(0.014, 0.006, depth * 0.72);
+  for (const bx of [width * 0.28, -width * 0.28]) {
+    const tBand = new THREE.Mesh(topBotBandGeo, antennaMat);
+    tBand.position.set(bx, height * 0.5 + 0.0006, 0);
+    root.add(tBand);
+  }
+  const bBand = new THREE.Mesh(topBotBandGeo, antennaMat);
+  bBand.position.set(-width * 0.28, -height * 0.5 - 0.0006, 0);
+  root.add(bBand);
 
-  // 3. Rear camera module assembly
-  const lensTex = getCameraLensTexture();
-  const lensMat = new THREE.MeshStandardMaterial({
-    map: lensTex,
-    roughness: 0.08,
-    metalness: 0.3,
+  // Accurate bitten-apple vector logo on rear plate (ExtrudeGeometry on medium/high, ShapeGeometry on low)
+  const appleLogoWidth = Math.min(0.165, width * 0.22);
+  const logoMesh = buildAppleLogoMesh(appleLogoWidth, logoMat, budget.tier !== 'low');
+  logoMesh.rotation.y = Math.PI;
+  logoMesh.position.set(0, model.order >= 14 ? 0.0 : height * 0.12, -depth * 0.5055);
+  root.add(logoMesh);
+
+  // 3. Rear camera module assembly (3-layer concentric barrels + iridescent lens coat)
+  const radialSegs = budget.tier === 'low' ? 14 : 24;
+  const barrelBevelSegs = budget.tier === 'low' ? 2 : 4;
+  const barrelMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#0c0e12'),
+    roughness: 0.62,
+    metalness: 0.18,
   });
+  const lensMat = createOpticalLensCoatMaterial(budget);
   const camAssembly = buildRearCameraAssembly(
     model.camera.layout,
     model,
@@ -449,7 +493,10 @@ export function buildIphoneExteriorGroup(
     -depth * 0.502,
     plateauMat,
     ringMat,
-    lensMat
+    barrelMat,
+    lensMat,
+    radialSegs,
+    barrelBevelSegs
   );
   root.add(camAssembly);
 
@@ -601,14 +648,99 @@ export function buildIphoneExteriorGroup(
     root.add(vol);
   }
 
-  // Bottom charging port recess (Lightning / USB-C)
-  const portW = model.connectivity.portType.startsWith('USB-C') ? 0.088 : 0.078;
-  const port = new THREE.Mesh(
-    new THREE.BoxGeometry(portW, 0.008, depth * 0.34),
-    new THREE.MeshStandardMaterial({ color: '#0a0b0d', roughness: 0.7 })
+  // Physical SIM tray outline + eject pinhole (for physical nano-SIM eras)
+  const hasPhysicalSim = /nano-sim/i.test(model.connectivity.simSupport.en);
+  if (hasPhysicalSim) {
+    const simY = -height * 0.14;
+    const simH = height * 0.115;
+    const simD = depth * 0.36;
+    const simEdgeMat = new THREE.MeshStandardMaterial({
+      color: new THREE.Color('#0c0e12'),
+      roughness: 0.55,
+      metalness: 0.25,
+    });
+    const simOutline = new THREE.Mesh(
+      new THREE.BoxGeometry(0.004, simH, simD),
+      simEdgeMat
+    );
+    simOutline.position.set(-width * 0.5 - 0.0008, simY, 0);
+    root.add(simOutline);
+
+    const simPlate = new THREE.Mesh(
+      new THREE.BoxGeometry(0.0048, simH - 0.006, simD - 0.006),
+      ringMat
+    );
+    simPlate.position.set(-width * 0.5 - 0.0008, simY, 0);
+    root.add(simPlate);
+
+    const pinhole = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.0042, 0.0042, 0.006, 10),
+      simEdgeMat
+    );
+    pinhole.rotation.z = Math.PI * 0.5;
+    pinhole.position.set(-width * 0.5 - 0.0014, simY - simH * 0.34, 0);
+    root.add(pinhole);
+  }
+
+  // Bottom charging port recess (Lightning / USB-C) with metal tongue, 2 Pentalobe screws & asymmetric speaker/mic holes
+  const bottomY = -height * 0.5;
+  const isUsbC = model.connectivity.portType.startsWith('USB-C');
+  const portW = isUsbC ? 0.092 : 0.078;
+  const portH = 0.009;
+  const portD = isUsbC ? depth * 0.36 : depth * 0.3;
+  const cavityMat = new THREE.MeshStandardMaterial({ color: '#07080a', roughness: 0.78 });
+  const portCavity = new THREE.Mesh(
+    new THREE.BoxGeometry(portW, portH, portD),
+    cavityMat
   );
-  port.position.set(0, -height * 0.5 - 0.001, 0);
-  root.add(port);
+  portCavity.position.set(0, bottomY - 0.0006, 0);
+  root.add(portCavity);
+
+  // Metal contact tongue inside port cavity
+  const tongueMat = new THREE.MeshStandardMaterial({
+    color: isUsbC ? '#9ea5b0' : '#d2ab64',
+    metalness: 0.9,
+    roughness: 0.24,
+  });
+  const tongue = new THREE.Mesh(
+    new THREE.BoxGeometry(portW * 0.72, portH * 0.42, portD * 0.24),
+    tongueMat
+  );
+  tongue.position.set(0, bottomY - 0.0022, 0);
+  root.add(tongue);
+
+  // 2 color-matched Pentalobe screws flanking the charging port
+  const screwR = budget.tier === 'low' ? 0.0052 : 0.0056;
+  const screwGeo = new THREE.CylinderGeometry(screwR, screwR, 0.004, budget.tier === 'low' ? 6 : 10);
+  for (const side of [-1, 1]) {
+    const screw = new THREE.Mesh(screwGeo, ringMat);
+    screw.position.set(side * (portW * 0.82), bottomY - 0.0012, 0);
+    root.add(screw);
+  }
+
+  // Asymmetric drilled speaker/mic holes (more holes on right side +X matching Apple design)
+  const holeR = 0.0048;
+  const holeGeo = new THREE.CylinderGeometry(holeR, holeR, 0.005, budget.tier === 'low' ? 6 : 10);
+  const rightHoleCount = budget.tier === 'low' ? 4 : 6;
+  const leftHoleCount = budget.tier === 'low' ? 2 : 4;
+  const holeStart = portW * 1.15;
+  const holeStep = 0.022;
+  for (let i = 0; i < rightHoleCount; i++) {
+    const hx = holeStart + i * holeStep;
+    if (hx < width * 0.44) {
+      const hMesh = new THREE.Mesh(holeGeo, cavityMat);
+      hMesh.position.set(hx, bottomY - 0.001, 0);
+      root.add(hMesh);
+    }
+  }
+  for (let i = 0; i < leftHoleCount; i++) {
+    const hx = -(holeStart + i * holeStep);
+    if (hx > -width * 0.44) {
+      const hMesh = new THREE.Mesh(holeGeo, cavityMat);
+      hMesh.position.set(hx, bottomY - 0.001, 0);
+      root.add(hMesh);
+    }
+  }
 
   const refs: ExteriorColorRefs = {
     frameMat,
@@ -637,6 +769,9 @@ export function updateExteriorColorFinish(
   budget: QualityTierBudget,
   cache?: GeometryMaterialCache
 ): void {
+  if (group.userData?.isExternalGlb === true) {
+    return;
+  }
   if (model.isFoldable || group.userData?.isFoldableDuo) {
     updateDuoColorFinish(group, color, model, budget, cache);
     return;

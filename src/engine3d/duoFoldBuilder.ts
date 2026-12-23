@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { IPhoneColorVariant, IPhoneModelSpec } from '@/types/iphone';
+import { buildAppleLogoMesh } from './appleLogoGeometry';
 import {
   DUO_LINEUP_FOLD_DEG,
   DUO_MAX_FOLD_DEG,
@@ -12,7 +13,9 @@ import {
   applyColorToStandardMaterial,
   createBackBodyMaterial,
   createChassisMaterial,
-  getCameraLensTexture,
+  createOpticalLensCoatMaterial,
+  createScreenWallpaperTexture,
+  isLightBodyColor,
 } from './materials';
 import type { QualityTierBudget } from './performanceTier';
 
@@ -28,6 +31,7 @@ export interface DuoRigRefs {
   backMat: THREE.MeshStandardMaterial | THREE.MeshPhysicalMaterial;
   ringMat: THREE.MeshStandardMaterial;
   hingeMat: THREE.MeshStandardMaterial;
+  logoMat: THREE.MeshStandardMaterial;
   halfWidth: number;
   halfDepth: number;
   currentAngleDeg: number;
@@ -108,16 +112,16 @@ export function buildFoldableDuoGroup(
   const orderIdx = Math.max(0, model.order - 1);
   const outerTex = cache
     ? cache.getOrCreateWallpaperTexture(model, color, budget, orderIdx, 'outer')
-    : null;
+    : createScreenWallpaperTexture(color, model, budget, 'outer');
   const innerTex = cache
     ? cache.getOrCreateWallpaperTexture(model, color, budget, orderIdx, 'inner')
-    : null;
+    : createScreenWallpaperTexture(color, model, budget, 'inner');
 
   const outerScreenMat = new THREE.MeshStandardMaterial({
     color: new THREE.Color('#ffffff'),
-    map: outerTex ?? undefined,
+    map: outerTex,
     emissive: new THREE.Color('#ffffff'),
-    emissiveMap: outerTex ?? undefined,
+    emissiveMap: outerTex,
     emissiveIntensity: 0.25,
     roughness: 0.12,
     metalness: 0.06,
@@ -125,9 +129,9 @@ export function buildFoldableDuoGroup(
 
   const innerLeftScreenMat = new THREE.MeshStandardMaterial({
     color: new THREE.Color('#ffffff'),
-    map: innerTex ?? undefined,
+    map: innerTex,
     emissive: new THREE.Color('#ffffff'),
-    emissiveMap: innerTex ?? undefined,
+    emissiveMap: innerTex,
     emissiveIntensity: 0.65,
     roughness: 0.14,
     metalness: 0.05,
@@ -135,9 +139,9 @@ export function buildFoldableDuoGroup(
 
   const innerRightScreenMat = new THREE.MeshStandardMaterial({
     color: new THREE.Color('#ffffff'),
-    map: innerTex ?? undefined,
+    map: innerTex,
     emissive: new THREE.Color('#ffffff'),
-    emissiveMap: innerTex ?? undefined,
+    emissiveMap: innerTex,
     emissiveIntensity: 0.65,
     roughness: 0.14,
     metalness: 0.05,
@@ -189,12 +193,26 @@ export function buildFoldableDuoGroup(
   spineMesh.position.z = -halfDepth * 0.14;
   spineGroup.add(spineMesh);
 
-  // Subtle decorative titanium hinge band caps
+  // Precision machined titanium hinge band caps & micro-gear teeth
   const capGeo = new THREE.CylinderGeometry(halfDepth * 0.72, halfDepth * 0.72, 0.04, 16);
   for (const sy of [-unfoldedH * 0.34, 0, unfoldedH * 0.34]) {
     const cap = new THREE.Mesh(capGeo, ringMat);
     cap.position.set(0, sy, -halfDepth * 0.14);
     spineGroup.add(cap);
+  }
+  const toothCount = budget.tier === 'low' ? 12 : 24;
+  const toothGeo = new THREE.CylinderGeometry(
+    halfDepth * 0.69,
+    halfDepth * 0.69,
+    0.0085,
+    budget.tier === 'low' ? 10 : 14
+  );
+  const spanY = unfoldedH * 0.88;
+  for (let i = 0; i < toothCount; i++) {
+    const ty = -spanY * 0.5 + (i / (toothCount - 1)) * spanY;
+    const tooth = new THREE.Mesh(toothGeo, i % 2 === 0 ? ringMat : hingeMat);
+    tooth.position.set(0, ty, -halfDepth * 0.14);
+    spineGroup.add(tooth);
   }
   bodyPivot.add(spineGroup);
 
@@ -243,14 +261,35 @@ export function buildFoldableDuoGroup(
   camBar.position.set(-halfW * 0.5, unfoldedH * 0.32, -halfDepth * 0.505 - barD * 0.5);
   leftPivot.add(camBar);
 
-  const lensTex = getCameraLensTexture();
-  const lensMat = new THREE.MeshStandardMaterial({
-    map: lensTex,
-    roughness: 0.08,
-    metalness: 0.3,
+  const lightBody = isLightBodyColor(color.bodyHex);
+  const logoMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color(lightBody ? '#1d1f24' : '#ffffff'),
+    metalness: 0.65,
+    roughness: 0.24,
+    transparent: true,
+    opacity: lightBody ? 0.16 : 0.2,
   });
-  const lensRingGeo = new THREE.CylinderGeometry(0.068, 0.072, 0.022, 24);
-  const lensGlassGeo = new THREE.CircleGeometry(0.056, 24);
+
+  // Rear Apple logo centered on leftPivot glass back plate below the camera bar (-Z)
+  const duoLogo = buildAppleLogoMesh(
+    Math.min(0.155, halfW * 0.22),
+    logoMat,
+    budget.tier !== 'low'
+  );
+  duoLogo.rotation.y = Math.PI;
+  duoLogo.position.set(-halfW * 0.5, -unfoldedH * 0.08, -halfDepth * 0.509);
+  leftPivot.add(duoLogo);
+
+  const radialSegs = budget.tier === 'low' ? 14 : 24;
+  const barrelMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#0c0e12'),
+    roughness: 0.62,
+    metalness: 0.18,
+  });
+  const lensMat = createOpticalLensCoatMaterial(budget);
+  const lensRingGeo = new THREE.CylinderGeometry(0.068, 0.072, 0.022, radialSegs);
+  const lensBarrelGeo = new THREE.CylinderGeometry(0.058, 0.06, 0.016, radialSegs);
+  const lensGlassGeo = new THREE.CircleGeometry(0.051, radialSegs);
 
   for (const offsetX of [-0.155, 0.025]) {
     const ring = new THREE.Mesh(lensRingGeo, ringMat);
@@ -262,12 +301,21 @@ export function buildFoldableDuoGroup(
     );
     leftPivot.add(ring);
 
+    const barrel = new THREE.Mesh(lensBarrelGeo, barrelMat);
+    barrel.rotation.x = Math.PI * 0.5;
+    barrel.position.set(
+      -halfW * 0.5 + offsetX,
+      unfoldedH * 0.32,
+      -halfDepth * 0.505 - barD - 0.014
+    );
+    leftPivot.add(barrel);
+
     const glass = new THREE.Mesh(lensGlassGeo, lensMat);
     glass.rotation.y = Math.PI;
     glass.position.set(
       -halfW * 0.5 + offsetX,
       unfoldedH * 0.32,
-      -halfDepth * 0.505 - barD - 0.02
+      -halfDepth * 0.505 - barD - 0.021
     );
     leftPivot.add(glass);
   }
@@ -382,6 +430,56 @@ export function buildFoldableDuoGroup(
   volDown.position.set(halfW + 0.005, -0.15, 0);
   rightPivot.add(volDown);
 
+  // Bottom USB-C port cavity, metal tongue, Pentalobe screws & asymmetric speaker/mic holes on right leaf
+  const bottomY = -unfoldedH * 0.5;
+  const cavityMat = new THREE.MeshStandardMaterial({ color: '#07080a', roughness: 0.78 });
+  const tongueMat = new THREE.MeshStandardMaterial({ color: '#9ea5b0', metalness: 0.9, roughness: 0.24 });
+  const portCenterX = halfW * 0.5;
+  const portCavity = new THREE.Mesh(new THREE.BoxGeometry(0.092, 0.008, halfDepth * 0.36), cavityMat);
+  portCavity.position.set(portCenterX, bottomY - 0.0008, 0);
+  rightPivot.add(portCavity);
+
+  const tongue = new THREE.Mesh(new THREE.BoxGeometry(0.066, 0.0036, halfDepth * 0.1), tongueMat);
+  tongue.position.set(portCenterX, bottomY - 0.0022, 0);
+  rightPivot.add(tongue);
+
+  const screwGeo = new THREE.CylinderGeometry(0.0052, 0.0052, 0.004, budget.tier === 'low' ? 6 : 10);
+  for (const side of [-1, 1]) {
+    const screw = new THREE.Mesh(screwGeo, ringMat);
+    screw.position.set(portCenterX + side * 0.075, bottomY - 0.0012, 0);
+    rightPivot.add(screw);
+  }
+
+  const holeGeo = new THREE.CylinderGeometry(0.0045, 0.0045, 0.005, budget.tier === 'low' ? 6 : 10);
+  const rCount = budget.tier === 'low' ? 4 : 6;
+  const lCount = budget.tier === 'low' ? 2 : 4;
+  for (let i = 0; i < rCount; i++) {
+    const h = new THREE.Mesh(holeGeo, cavityMat);
+    h.position.set(portCenterX + 0.105 + i * 0.022, bottomY - 0.001, 0);
+    rightPivot.add(h);
+  }
+  for (let i = 0; i < lCount; i++) {
+    const h = new THREE.Mesh(holeGeo, cavityMat);
+    h.position.set(portCenterX - 0.105 - i * 0.022, bottomY - 0.001, 0);
+    rightPivot.add(h);
+  }
+
+  // Segmented titanium antenna bands on left/right outer rails
+  const antennaMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color(color.railHex).lerp(new THREE.Color(lightBody ? '#d8d9dd' : '#26282e'), 0.42),
+    roughness: 0.46,
+    metalness: 0.14,
+  });
+  const sideBandGeo = new THREE.BoxGeometry(0.006, 0.014, halfDepth * 0.7);
+  for (const by of [unfoldedH * 0.34, -unfoldedH * 0.34]) {
+    const lBand = new THREE.Mesh(sideBandGeo, antennaMat);
+    lBand.position.set(-halfW - 0.0008, by, 0);
+    leftPivot.add(lBand);
+    const rBand = new THREE.Mesh(sideBandGeo, antennaMat);
+    rBand.position.set(halfW + 0.0008, by, 0);
+    rightPivot.add(rBand);
+  }
+
   bodyPivot.add(rightPivot);
 
   const rig: DuoRigRefs = {
@@ -396,6 +494,7 @@ export function buildFoldableDuoGroup(
     backMat,
     ringMat,
     hingeMat,
+    logoMat,
     halfWidth: halfW,
     halfDepth,
     currentAngleDeg: DUO_LINEUP_FOLD_DEG,
@@ -457,13 +556,16 @@ export function updateDuoColorFinish(
   budget: QualityTierBudget,
   cache?: GeometryMaterialCache
 ): void {
+  if (group.userData?.isExternalGlb === true) return;
   const rig = group.userData?.duoRig as DuoRigRefs | undefined;
   if (!rig) return;
 
+  const lightBody = isLightBodyColor(color.bodyHex);
   applyColorToStandardMaterial(rig.frameMat, color.railHex, Math.max(0.76, color.metalness), Math.max(0.22, color.roughness));
   applyColorToStandardMaterial(rig.backMat, color.bodyHex, 0.16, 0.36);
   applyColorToStandardMaterial(rig.ringMat, color.railHex);
   rig.hingeMat.color.set(color.railHex).multiplyScalar(0.84);
+  rig.logoMat.color.set(lightBody ? '#1d1f24' : '#ffffff');
 
   if (cache) {
     const orderIdx = Math.max(0, model.order - 1);

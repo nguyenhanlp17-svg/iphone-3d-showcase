@@ -3,45 +3,56 @@ import type { BilingualText } from '@/types/iphone';
 export const APPLE_TECH_GLOSSES: Record<string, BilingualText> = {
   'Dynamic Island': {
     en: 'Interactive pill cutout for alerts and Live Activities',
-    vi: 'Dynamic Island — cụm khoét tương tác hiển thị cảnh báo & Hoạt động trực tiếp',
+    vi: 'Khu vực tương tác hiển thị thông báo và Hoạt động trực tiếp',
   },
   ProMotion: {
     en: 'Adaptive 1–120Hz variable refresh rate display',
-    vi: 'ProMotion — màn hình tần số quét thích ứng 1–120Hz siêu mượt',
+    vi: 'Màn hình tần số quét thích ứng 1–120Hz siêu mượt',
   },
   MagSafe: {
     en: 'Magnetic wireless charging and accessory alignment ring',
-    vi: 'MagSafe — vòng nam châm căn chỉnh sạc không dây & phụ kiện',
+    vi: 'Vòng nam châm căn chỉnh sạc không dây và phụ kiện',
   },
   'Ceramic Shield': {
     en: 'Nano-ceramic infused toughened front cover glass',
-    vi: 'Ceramic Shield — kính cường lực pha tinh thể gốm nano siêu bền',
+    vi: 'Mặt kính trước pha tinh thể gốm nano siêu bền',
   },
   'Taptic Engine': {
     en: 'Linear resonant actuator for crisp haptic feedback',
-    vi: 'Taptic Engine — mô-tơ rung tuyến tính phản hồi xúc giác sắc nét',
+    vi: 'Bộ rung tuyến tính cho phản hồi xúc giác tinh tế',
   },
   'Face ID': {
     en: 'TrueDepth infrared 3D facial authentication system',
-    vi: 'Face ID — nhận diện khuôn mặt 3D bằng cảm biến hồng ngoại TrueDepth',
+    vi: 'Công nghệ nhận diện khuôn mặt 3D bằng cụm cảm biến TrueDepth',
   },
   'Touch ID': {
     en: 'Capacitive fingerprint biometric authentication sensor',
-    vi: 'Touch ID — cảm biến vân tay điện dung mở khóa bảo mật',
+    vi: 'Cảm biến vân tay bảo mật tích hợp',
   },
   'True Tone': {
     en: 'Ambient-light color temperature balancing for the display',
-    vi: 'True Tone — tự động cân chỉnh nhiệt độ màu màn hình theo ánh sáng môi trường',
+    vi: 'Tự động điều chỉnh nhiệt độ màu theo ánh sáng xung quanh',
   },
   'Action Button': {
     en: 'Customizable side button replacing the Ring/Silent switch',
-    vi: 'Action Button — nút tác vụ tùy chỉnh thay thế cần gạt Chuông/Im lặng',
+    vi: 'Nút Tác vụ tùy chỉnh thay thế cần gạt Chuông/Im lặng',
   },
   'Camera Control': {
     en: 'Pressure- and swipe-sensitive sapphire camera shutter control',
-    vi: 'Camera Control — phím cảm ứng lực & vuốt bằng kính sapphire điều khiển camera',
+    vi: 'Phím cảm ứng lực phủ sapphire điều khiển camera',
   },
 };
+
+export function localizeVideoPlayback(raw: string, locale: 'en' | 'vi'): string {
+  if (locale !== 'vi') return raw;
+  return raw
+    .replace(/^Up to\b/i, 'Lên đến')
+    .replace(/\(\s*outer\s*\)/gi, '(màn ngoài)')
+    .replace(/\(\s*inner\s*\)/gi, '(màn trong)')
+    .replace(/\b(?:hours|hrs|hr)\b/gi, 'giờ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
 
 export const DICTIONARY = {
   en: {
@@ -85,6 +96,13 @@ export const DICTIONARY = {
     outerDisplayBadge: 'Outer 5.4" Display',
     innerDisplayBadge: 'Inner 7.6" Display',
     detailOrbitHint: 'Drag to orbit 360° · Scroll to zoom',
+
+    // Bento Highlights (Phase 1.5)
+    bentoChip: 'Chip',
+    bentoDisplay: 'Display',
+    bentoCamera: 'Camera',
+    bentoBattery: 'Battery',
+    bentoSize: 'Dimensions',
 
     // Teardown Mode
     explodeLabel: 'Explode',
@@ -144,6 +162,8 @@ export const DICTIONARY = {
     compareSubtitle: 'Side-by-side at true millimeter scale. Drag each device independently to rotate.',
     compareSlotLeft: 'Device 1',
     compareSlotRight: 'Device 2',
+    compareSwap: 'Swap',
+    compareResetAngles: 'Reset Angles',
     differencesOnly: 'Differences Only',
     noDifferencesMessage: 'No differences detected between the selected configurations.',
     compareScaleBadge: '1:1 True Scale Ratio',
@@ -167,14 +187,14 @@ export const DICTIONARY = {
   },
   vi: {
     // Brand & Shell
-    brandTitle: 'Kho Lưu Trữ iPhone',
-    brandSubtitle: 'Trưng Bày Phần Cứng 3D',
+    brandTitle: 'Bộ Sưu Tập iPhone',
+    brandSubtitle: 'Không Gian Phần Cứng 3D',
     navLineup: 'Dòng máy',
     navCompare: 'So sánh',
     navHomeSoon: 'Trang chủ',
-    viewportDesktop: 'Desktop',
-    viewportTablet: 'Tablet',
-    viewportPhone: 'Phone',
+    viewportDesktop: 'Máy tính',
+    viewportTablet: 'Máy tính bảng',
+    viewportPhone: 'Điện thoại',
     viewportFullscreen: 'Toàn màn hình',
     viewportExitFullscreen: 'Thoát toàn màn hình',
     audioOn: 'Bật âm thanh',
@@ -182,43 +202,50 @@ export const DICTIONARY = {
     langSwitchLabel: 'Ngôn ngữ',
 
     // Lineup Stage
-    lineupScrollHint: 'Lăn chuột hoặc kéo để lướt máy · Giữ chuột trên máy giữa để xoay · Bấm để xem chi tiết',
+    lineupScrollHint: 'Cuộn hoặc kéo để duyệt dòng máy · Kéo máy ở giữa để xoay · Nhấn để xem chi tiết',
     lineupTouchHint: 'Vuốt ngang để chuyển máy · Chạm để xem chi tiết',
-    lineupOpenDetail: 'Xem chi tiết',
-    lineupPrev: 'Máy trước',
-    lineupNext: 'Máy tiếp theo',
-    lineupModelStripAria: 'Dải chọn nhanh các đời iPhone',
-    lineupFoldedBadge: 'Hé mở chữ V 118°',
+    lineupOpenDetail: 'Khám phá',
+    lineupPrev: 'Mẫu trước',
+    lineupNext: 'Mẫu tiếp theo',
+    lineupModelStripAria: 'Thanh chọn nhanh các thế hệ iPhone',
+    lineupFoldedBadge: 'Gập mở chữ V',
 
     // Detail View (Kiểu A)
-    backToLineup: 'Quay lại Lineup',
+    backToLineup: '← Danh sách',
     addToCompare: '+ So sánh',
     tabExterior: 'Ngoại quan',
-    tabTeardown: 'Bóc tách',
+    tabTeardown: 'Cấu tạo trong',
     resetView: 'Đặt lại góc nhìn',
     finishLabel: 'Màu sắc',
-    foldAngleLabel: 'Góc gập / mở',
+    foldAngleLabel: 'Góc gập mở',
     foldClosed: 'Gập kín',
     foldVShape: 'Chữ V',
     foldOpen: 'Mở phẳng',
     foldedDimensionsBadge: 'Kích thước khi gập',
     unfoldedDimensionsBadge: 'Kích thước khi mở',
-    outerDisplayBadge: 'Màn ngoài 5.4"',
-    innerDisplayBadge: 'Màn trong 7.6"',
-    detailOrbitHint: 'Kéo để xoay 360° · Cuộn để phóng to / thu nhỏ',
+    outerDisplayBadge: 'Màn hình ngoài 5.4"',
+    innerDisplayBadge: 'Màn hình trong 7.6"',
+    detailOrbitHint: 'Kéo để xoay 360° · Cuộn để thu phóng',
+
+    // Bento Highlights (Phase 1.5)
+    bentoChip: 'Chip',
+    bentoDisplay: 'Màn hình',
+    bentoCamera: 'Camera',
+    bentoBattery: 'Pin & Sạc',
+    bentoSize: 'Kích thước',
 
     // Teardown Mode
     explodeLabel: 'Độ tách lớp',
-    expandAll: 'Tách hết',
+    expandAll: 'Tách toàn bộ',
     collapseAll: 'Thu gọn',
-    teardownHint: 'Di chuột lên linh kiện để xem tên · Bấm để xem thông số chi tiết',
-    teardownFlatLockNotice: 'Bản lề khóa phẳng 180° khi bóc tách để tránh xuyên linh kiện.',
+    teardownHint: 'Di chuột qua linh kiện để nhận diện · Nhấn để xem thông số',
+    teardownFlatLockNotice: 'Màn hình mở phẳng hoàn toàn để quan sát rõ toàn bộ linh kiện bên trong.',
     backToDeviceSpecs: '← Quay lại thông số máy',
     componentSpecsHeading: 'Thông số linh kiện',
-    componentLayerLabel: 'Lớp',
+    componentLayerLabel: 'Tầng',
 
     // Spec Groups
-    specGroupDimensions: 'Kích thước & Thiết kế',
+    specGroupDimensions: 'Thiết kế & Kích thước',
     specGroupDisplay: 'Màn hình',
     specGroupPerformance: 'Chip & Bộ nhớ',
     specGroupCamera: 'Hệ thống Camera',
@@ -227,8 +254,8 @@ export const DICTIONARY = {
     specFoldedDimensions: 'Kích thước khi gập',
     specUnfoldedDimensions: 'Kích thước khi mở',
     specWeight: 'Trọng lượng',
-    specFrameMaterial: 'Chất liệu khung',
-    specWaterResistance: 'Kháng nước / bụi',
+    specFrameMaterial: 'Chất liệu khung viền',
+    specWaterResistance: 'Chuẩn kháng nước, bụi',
     specPanel: 'Tấm nền',
     specScreenSize: 'Kích thước màn hình',
     specOuterScreen: 'Màn hình ngoài',
@@ -237,19 +264,19 @@ export const DICTIONARY = {
     specRefreshRate: 'Tần số quét',
     specPeakBrightness: 'Độ sáng tối đa',
     specCutout: 'Thiết kế mặt trước',
-    specChip: 'Vi xử lý',
-    specProcess: 'Tiến trình',
+    specChip: 'Chip',
+    specProcess: 'Tiến trình sản xuất',
     specCpu: 'CPU',
     specGpu: 'GPU',
     specNeuralEngine: 'Neural Engine',
-    specRam: 'Bộ nhớ RAM',
-    specStorage: 'Tùy chọn dung lượng',
+    specRam: 'RAM',
+    specStorage: 'Dung lượng lưu trữ',
     specRearCameras: 'Camera sau',
     specFrontCamera: 'Camera trước',
     specVideo: 'Quay video',
     specBatteryCapacity: 'Dung lượng pin',
     specBatteryArchitecture: 'Cấu trúc pin',
-    specVideoPlayback: 'Phát video',
+    specVideoPlayback: 'Thời lượng phát video',
     specWiredCharging: 'Sạc có dây',
     specWirelessCharging: 'Sạc không dây',
     specPort: 'Cổng kết nối',
@@ -257,33 +284,35 @@ export const DICTIONARY = {
     specCellular: 'Mạng di động',
     specWifiBt: 'Wi-Fi / Bluetooth',
     specBiometrics: 'Sinh trắc học',
-    specColors: 'Các màu sắc',
+    specColors: 'Phiên bản màu',
     specReleaseYear: 'Năm ra mắt',
 
     // Compare Mode
-    compareTitle: 'So Sánh Các Đời iPhone',
-    compareSubtitle: 'Hiển thị cạnh nhau đúng tỷ lệ milimet thực tế. Kéo xoay độc lập từng máy.',
+    compareTitle: 'So Sánh Các Thế Hệ iPhone',
+    compareSubtitle: 'Đặt cạnh nhau theo đúng tỷ lệ milimet thực tế. Kéo từng máy để xoay độc lập.',
     compareSlotLeft: 'Thiết bị 1',
     compareSlotRight: 'Thiết bị 2',
+    compareSwap: 'Đổi chỗ',
+    compareResetAngles: 'Đặt lại góc',
     differencesOnly: 'Chỉ hiện điểm khác biệt',
-    noDifferencesMessage: 'Không có sự khác biệt nào giữa hai cấu hình đang chọn.',
-    compareScaleBadge: 'Tỷ lệ thật 1:1',
-    compareDragHint: 'Kéo xoay độc lập máy trái hoặc phải',
+    noDifferencesMessage: 'Hai cấu hình đang chọn có thông số hoàn toàn giống nhau.',
+    compareScaleBadge: 'Tỷ lệ thực 1:1',
+    compareDragHint: 'Kéo xoay độc lập từng thiết bị',
     compareSpecColumn: 'Thông số',
 
     // Cutout & Battery Labels
-    cutoutBezelHome: 'Viền dày + nút Home Touch ID',
-    cutoutNotch: 'Tai thỏ TrueDepth',
+    cutoutBezelHome: 'Viền cổ điển & nút Home Touch ID',
+    cutoutNotch: 'Cụm cảm biến TrueDepth (Tai thỏ)',
     cutoutDynamicIsland: 'Dynamic Island',
     cutoutUnderDisplay: 'Camera ẩn dưới màn hình',
-    batteryStraight: 'Pin thanh chữ nhật đơn',
+    batteryStraight: 'Pin chữ nhật đơn',
     batteryLShaped: 'Pin chữ L',
     batteryDualSplit: 'Pin kép tách đôi',
-    waterNone: 'Không hỗ trợ',
+    waterNone: 'Không có chuẩn kháng nước',
 
     // Errors / Fallback
     loading3D: 'Đang chuẩn bị sân khấu 3D...',
-    webglUnavailable: 'Thiết bị không hỗ trợ WebGL. Đang hiển thị bảng thông số.',
+    webglUnavailable: 'Thiết bị chưa hỗ trợ WebGL. Đang hiển thị bảng thông số kỹ thuật.',
     close: 'Đóng',
   },
 } as const;

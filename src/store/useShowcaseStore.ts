@@ -80,6 +80,8 @@ export interface ShowcaseStoreState {
   selectedComponentId: TeardownComponentCategory | null;
   hoveredComponentId: TeardownComponentCategory | null;
   compareSlots: [CompareSlotState, CompareSlotState];
+  compareResetNonce: number;
+  hasInteractedLineup: boolean;
   showDiffOnly: boolean;
   viewportPreset: ViewportPreset;
   isFullscreen: boolean;
@@ -100,6 +102,9 @@ export interface ShowcaseStoreState {
   setHoveredComponentId: (componentId: TeardownComponentCategory | null) => void;
   openCompareWithSeed: (primaryModelId?: string) => void;
   updateCompareSlot: (slotIndex: 0 | 1, patch: Partial<CompareSlotState>) => void;
+  triggerResetCompareAngles: () => void;
+  swapCompareSlots: () => void;
+  markLineupInteracted: () => void;
   toggleShowDiffOnly: () => void;
   setViewportPreset: (preset: ViewportPreset) => void;
   toggleFullscreen: () => void;
@@ -127,6 +132,8 @@ export const useShowcaseStore = create<ShowcaseStoreState>((set, get) => ({
     { modelId: 'iphone-6', colorId: 'space-gray', duoFoldAngle: 180 },
     { modelId: 'iphone-duo', colorId: 'night-sky', duoFoldAngle: DEFAULT_DUO_LINEUP_ANGLE },
   ],
+  compareResetNonce: 0,
+  hasInteractedLineup: false,
   showDiffOnly: false,
   viewportPreset: 'desktop',
   isFullscreen: false,
@@ -381,6 +388,34 @@ export const useShowcaseStore = create<ShowcaseStoreState>((set, get) => ({
       syncBrowserUrl(next);
       return next;
     });
+  },
+
+  triggerResetCompareAngles: () => {
+    set((state) => ({ compareResetNonce: state.compareResetNonce + 1 }));
+  },
+
+  swapCompareSlots: () => {
+    set((state) => {
+      const nextSlots: [CompareSlotState, CompareSlotState] = [
+        state.compareSlots[1],
+        state.compareSlots[0],
+      ];
+      transient3DState.compareDuoFoldAngles = [
+        transient3DState.compareDuoFoldAngles[1],
+        transient3DState.compareDuoFoldAngles[0],
+      ];
+      const next = {
+        ...state,
+        compareSlots: nextSlots,
+      };
+      syncBrowserUrl(next);
+      return next;
+    });
+  },
+
+  markLineupInteracted: () => {
+    if (get().hasInteractedLineup) return;
+    set({ hasInteractedLineup: true });
   },
 
   toggleShowDiffOnly: () => {

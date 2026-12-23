@@ -78,7 +78,7 @@ export const ERA_DYNAMIC_ISLAND_MODELS: IPhoneModelSpec[] = [
         bt('12MP Telephoto 3x, ƒ/2.8 + LiDAR', '12MP Tele 3x, ƒ/2.8 + LiDAR'),
       ],
       frontCamera: bt('12MP TrueDepth, ƒ/1.9, Autofocus', '12MP TrueDepth, ƒ/1.9, Lấy nét tự động'),
-      videoRecording: bt('4K ProRes 30 fps, Cinematic 4K HDR, Action mode', '4K ProRes 30 fps, Điện ảnh 4K HDR, Hành động'),
+      videoRecording: bt('4K ProRes 30 fps, Cinematic 4K HDR, Action mode', '4K ProRes 30 fps, Chế độ Điện ảnh (Cinematic) 4K HDR, Chế độ Hành động (Action mode)'),
     },
     performance: {
       chipName: 'Apple A16 Bionic',
@@ -201,7 +201,7 @@ export const ERA_DYNAMIC_ISLAND_MODELS: IPhoneModelSpec[] = [
         bt('12MP Telephoto 3x, ƒ/2.8 + LiDAR', '12MP Tele 3x, ƒ/2.8 + LiDAR'),
       ],
       frontCamera: bt('12MP TrueDepth, ƒ/1.9, Autofocus', '12MP TrueDepth, ƒ/1.9, Lấy nét tự động'),
-      videoRecording: bt('4K ProRes 30 fps, Cinematic 4K HDR, Action mode', '4K ProRes 30 fps, Điện ảnh 4K HDR, Hành động'),
+      videoRecording: bt('4K ProRes 30 fps, Cinematic 4K HDR, Action mode', '4K ProRes 30 fps, Chế độ Điện ảnh (Cinematic) 4K HDR, Chế độ Hành động (Action mode)'),
     },
     performance: {
       chipName: 'Apple A16 Bionic',
@@ -334,7 +334,7 @@ export const ERA_DYNAMIC_ISLAND_MODELS: IPhoneModelSpec[] = [
         bt('12MP Ultra Wide, ƒ/2.4, 120°', '12MP Siêu rộng, ƒ/2.4, 120°'),
       ],
       frontCamera: bt('12MP TrueDepth, ƒ/1.9, Autofocus', '12MP TrueDepth, ƒ/1.9, Lấy nét tự động'),
-      videoRecording: bt('4K Dolby Vision 60 fps, Cinematic 4K HDR', '4K Dolby Vision 60 fps, Điện ảnh 4K HDR'),
+      videoRecording: bt('4K Dolby Vision 60 fps, Cinematic 4K HDR', '4K Dolby Vision 60 fps, Chế độ Điện ảnh (Cinematic) 4K HDR'),
     },
     performance: {
       chipName: 'Apple A16 Bionic',
@@ -467,7 +467,7 @@ export const ERA_DYNAMIC_ISLAND_MODELS: IPhoneModelSpec[] = [
         bt('12MP Ultra Wide, ƒ/2.4, 120°', '12MP Siêu rộng, ƒ/2.4, 120°'),
       ],
       frontCamera: bt('12MP TrueDepth, ƒ/1.9, Autofocus', '12MP TrueDepth, ƒ/1.9, Lấy nét tự động'),
-      videoRecording: bt('4K Dolby Vision 60 fps, Cinematic 4K HDR', '4K Dolby Vision 60 fps, Điện ảnh 4K HDR'),
+      videoRecording: bt('4K Dolby Vision 60 fps, Cinematic 4K HDR', '4K Dolby Vision 60 fps, Chế độ Điện ảnh (Cinematic) 4K HDR'),
     },
     performance: {
       chipName: 'Apple A16 Bionic',
@@ -613,7 +613,7 @@ export const ERA_DYNAMIC_ISLAND_MODELS: IPhoneModelSpec[] = [
       wifiBluetooth: 'Wi-Fi 6E, Bluetooth 5.3, UWB Gen 2',
       biometrics: 'Face ID',
       waterResistance: 'IP68 (6m / 30 min)',
-      frameMaterial: bt('Grade 5 Titanium + Action Button', 'Titan cấp 5 + nút Tác vụ'),
+      frameMaterial: bt('Grade 5 Titanium + Action Button', 'Titan cấp 5 + nút Tác vụ (Action Button)'),
     },
     teardownComponents: buildTeardownComponents({
       displaySizeInches: 6.1,
@@ -737,7 +737,7 @@ export const ERA_DYNAMIC_ISLAND_MODELS: IPhoneModelSpec[] = [
       wifiBluetooth: 'Wi-Fi 6E, Bluetooth 5.3, UWB Gen 2',
       biometrics: 'Face ID',
       waterResistance: 'IP68 (6m / 30 min)',
-      frameMaterial: bt('Grade 5 Titanium + Action Button', 'Titan cấp 5 + nút Tác vụ'),
+      frameMaterial: bt('Grade 5 Titanium + Action Button', 'Titan cấp 5 + nút Tác vụ (Action Button)'),
     },
     teardownComponents: buildTeardownComponents({
       displaySizeInches: 6.7,
@@ -871,7 +871,7 @@ export const ERA_DYNAMIC_ISLAND_MODELS: IPhoneModelSpec[] = [
       wifiBluetooth: 'Wi-Fi 7, Bluetooth 5.3, UWB Gen 2',
       biometrics: 'Face ID',
       waterResistance: 'IP68 (6m / 30 min)',
-      frameMaterial: bt('Aluminum + Action Button + Camera Control', 'Nhôm + nút Tác vụ + Điều khiển Camera'),
+      frameMaterial: bt('Aluminum + Action Button + Camera Control', 'Nhôm + nút Tác vụ (Action Button) + Điều khiển Camera (Camera Control)'),
     },
     teardownComponents: buildTeardownComponents({
       displaySizeInches: 6.1,
@@ -892,7 +892,7 @@ export const ERA_DYNAMIC_ISLAND_MODELS: IPhoneModelSpec[] = [
       hasMagSafe: true,
       hasQi2: true,
       hasStereoSpeakers: true,
-      frameMaterial: bt('Contoured aluminum + Camera Control', 'Nhôm bo cạnh + Điều khiển Camera'),
+      frameMaterial: bt('Contoured aluminum + Camera Control', 'Nhôm bo cạnh + Điều khiển Camera (Camera Control)'),
       backMaterial: bt('Color-infused matte glass', 'Kính pha màu nhám mờ'),
       waterResistance: 'IP68 (6m / 30 min)',
     }),
@@ -1004,7 +1004,7 @@ export const ERA_DYNAMIC_ISLAND_MODELS: IPhoneModelSpec[] = [
       wifiBluetooth: 'Wi-Fi 7, Bluetooth 5.3, UWB Gen 2',
       biometrics: 'Face ID',
       waterResistance: 'IP68 (6m / 30 min)',
-      frameMaterial: bt('Aluminum + Action Button + Camera Control', 'Nhôm + nút Tác vụ + Điều khiển Camera'),
+      frameMaterial: bt('Aluminum + Action Button + Camera Control', 'Nhôm + nút Tác vụ (Action Button) + Điều khiển Camera (Camera Control)'),
     },
     teardownComponents: buildTeardownComponents({
       displaySizeInches: 6.7,
@@ -1025,7 +1025,7 @@ export const ERA_DYNAMIC_ISLAND_MODELS: IPhoneModelSpec[] = [
       hasMagSafe: true,
       hasQi2: true,
       hasStereoSpeakers: true,
-      frameMaterial: bt('Contoured aluminum + Camera Control', 'Nhôm bo cạnh + Điều khiển Camera'),
+      frameMaterial: bt('Contoured aluminum + Camera Control', 'Nhôm bo cạnh + Điều khiển Camera (Camera Control)'),
       backMaterial: bt('Color-infused matte glass', 'Kính pha màu nhám mờ'),
       waterResistance: 'IP68 (6m / 30 min)',
     }),
@@ -1127,7 +1127,7 @@ export const ERA_DYNAMIC_ISLAND_MODELS: IPhoneModelSpec[] = [
       wifiBluetooth: 'Wi-Fi 7, Bluetooth 5.3, UWB Gen 2',
       biometrics: 'Face ID',
       waterResistance: 'IP68 (6m / 30 min)',
-      frameMaterial: bt('Grade 5 Titanium + Camera Control', 'Titan cấp 5 + Điều khiển Camera'),
+      frameMaterial: bt('Grade 5 Titanium + Camera Control', 'Titan cấp 5 + Điều khiển Camera (Camera Control)'),
     },
     teardownComponents: buildTeardownComponents({
       displaySizeInches: 6.3,
@@ -1251,7 +1251,7 @@ export const ERA_DYNAMIC_ISLAND_MODELS: IPhoneModelSpec[] = [
       wifiBluetooth: 'Wi-Fi 7, Bluetooth 5.3, UWB Gen 2',
       biometrics: 'Face ID',
       waterResistance: 'IP68 (6m / 30 min)',
-      frameMaterial: bt('Grade 5 Titanium + Camera Control', 'Titan cấp 5 + Điều khiển Camera'),
+      frameMaterial: bt('Grade 5 Titanium + Camera Control', 'Titan cấp 5 + Điều khiển Camera (Camera Control)'),
     },
     teardownComponents: buildTeardownComponents({
       displaySizeInches: 6.9,
@@ -1406,7 +1406,7 @@ export const ERA_DYNAMIC_ISLAND_MODELS: IPhoneModelSpec[] = [
       hasMagSafe: true,
       hasQi2: true,
       hasStereoSpeakers: true,
-      frameMaterial: bt('Contoured aluminum + Camera Control', 'Nhôm bo cạnh + Điều khiển Camera'),
+      frameMaterial: bt('Contoured aluminum + Camera Control', 'Nhôm bo cạnh + Điều khiển Camera (Camera Control)'),
       backMaterial: bt('Color-infused matte glass', 'Kính pha màu nhám mờ'),
       waterResistance: 'IP68 (6m / 30 min)',
     }),

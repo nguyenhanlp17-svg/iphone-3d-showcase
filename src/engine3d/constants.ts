@@ -34,8 +34,8 @@ export const STAGE_CAMERA_FOV = 34;
 /** Default Detail Stage front hero camera position (units). */
 export const DETAIL_DEFAULT_CAM_POS: readonly [number, number, number] = [0, 0.05, 3.65];
 
-/** Default Detail Stage 3/4 camera position for Teardown Mode. */
-export const DETAIL_TEARDOWN_CAM_POS: readonly [number, number, number] = [3.15, 0.85, 4.35];
+/** Default Detail Stage 3/4 camera position for Teardown Mode (~31.7 deg azimuth). */
+export const DETAIL_TEARDOWN_CAM_POS: readonly [number, number, number] = [2.75, 0.72, 4.45];
 
 /** Wider Detail Stage 3/4 camera position for unfolded foldable iPhone Duo Teardown. */
 export const DETAIL_TEARDOWN_DUO_CAM_POS: readonly [number, number, number] = [3.85, 0.96, 5.25];

@@ -7,6 +7,12 @@ import {
   IPHONE_BY_ID,
   IPHONE_CATALOG,
 } from '@/data/iphones';
+import {
+  APPLE_TECH_GLOSSES,
+  DICTIONARY,
+  localizeVideoPlayback,
+  type TranslationKey,
+} from '@/i18n/dictionary';
 
 const HEX_COLOR_RE = /^#[0-9A-Fa-f]{6}$/;
 
@@ -64,6 +70,13 @@ describe('iPhone 47-model catalog', () => {
       '1TB',
       '2TB',
     ]);
+    expect(last.connectivity.batteryMah).toMatch(/4,?883/);
+    expect(last.connectivity.videoPlaybackHours).toContain('44 hours');
+    expect(last.connectivity.videoPlaybackHours).toContain('31 hours');
+    expect(last.camera.frontCamera.en).toContain('Center Stage');
+    expect(last.camera.frontCamera.en.toLowerCase()).toContain('under-display');
+    expect(last.colors.map((c) => c.name.vi)).toContain('Xanh Đêm (Night Sky)');
+    expect(last.colors.map((c) => c.name.vi)).toContain('Trắng Ánh Sao (Star White)');
   });
 
   it('matches key chassis profiles and dimensions called out in the spec', () => {
@@ -184,6 +197,102 @@ describe('iPhone 47-model catalog', () => {
           expect(spec.value.vi.trim().length).toBeGreaterThan(0);
         }
       }
+    }
+  });
+
+  it('keeps Vietnamese dictionary clean and includes all Phase 1.5 bilingual keys', () => {
+    const requiredNewKeys: TranslationKey[] = [
+      'compareSwap',
+      'compareResetAngles',
+      'bentoChip',
+      'bentoDisplay',
+      'bentoCamera',
+      'bentoBattery',
+      'bentoSize',
+    ];
+
+    for (const key of requiredNewKeys) {
+      expect(DICTIONARY.en[key]?.trim().length).toBeGreaterThan(0);
+      expect(DICTIONARY.vi[key]?.trim().length).toBeGreaterThan(0);
+    }
+
+    const forbiddenViDictPhrases = [
+      'Lineup',
+      'xuyên linh kiện',
+      'Đêm Huyền',
+      'Kho Lưu Trữ',
+    ];
+    for (const [key, value] of Object.entries(DICTIONARY.vi)) {
+      for (const phrase of forbiddenViDictPhrases) {
+        expect(value, `DICTIONARY.vi.${key} must not contain "${phrase}"`).not.toContain(phrase);
+      }
+    }
+  });
+
+  it('removes duplicate term prefixes from APPLE_TECH_GLOSSES.vi and localizes video playback hours', () => {
+    for (const [term, gloss] of Object.entries(APPLE_TECH_GLOSSES)) {
+      expect(gloss.en.trim().length).toBeGreaterThan(0);
+      expect(gloss.vi.trim().length).toBeGreaterThan(0);
+      expect(
+        gloss.vi.startsWith(`${term} —`),
+        `APPLE_TECH_GLOSSES['${term}'].vi must not repeat "${term} — "`,
+      ).toBe(false);
+      expect(
+        gloss.vi.startsWith(`${term} -`),
+        `APPLE_TECH_GLOSSES['${term}'].vi must not repeat "${term} - "`,
+      ).toBe(false);
+    }
+
+    expect(localizeVideoPlayback('Up to 27 hrs', 'en')).toBe('Up to 27 hrs');
+    expect(localizeVideoPlayback('Up to 27 hrs', 'vi')).toBe('Lên đến 27 giờ');
+    expect(localizeVideoPlayback('Up to 27 hours', 'vi')).toBe('Lên đến 27 giờ');
+    expect(localizeVideoPlayback('Up to 44 hours (outer) / 31 hours (inner)', 'vi')).toBe(
+      'Lên đến 44 giờ (màn ngoài) / 31 giờ (màn trong)',
+    );
+
+    for (const model of IPHONE_CATALOG) {
+      const viPlayback = localizeVideoPlayback(model.connectivity.videoPlaybackHours, 'vi');
+      expect(viPlayback, `${model.id} VI playback must be localized`).not.toMatch(
+        /\b(Up to|hrs|hours|outer|inner)\b/i,
+      );
+      expect(viPlayback).toContain('giờ');
+    }
+  });
+
+  it('has no forbidden or mistranslated VI phrases anywhere in IPHONE_CATALOG', () => {
+    const forbiddenCatalogViPhrases = [
+      'xuyên linh kiện',
+      'Đêm Huyền',
+      'Kho Lưu Trữ',
+    ];
+
+    const collectViStrings = (value: unknown, path: string, out: Array<{ path: string; text: string }>) => {
+      if (!value || typeof value !== 'object') return;
+      if (Array.isArray(value)) {
+        value.forEach((item, index) => collectViStrings(item, `${path}[${index}]`, out));
+        return;
+      }
+      const record = value as Record<string, unknown>;
+      if (typeof record.en === 'string' && typeof record.vi === 'string') {
+        out.push({ path, text: record.vi });
+        return;
+      }
+      for (const [k, v] of Object.entries(record)) {
+        collectViStrings(v, `${path}.${k}`, out);
+      }
+    };
+
+    const allVi: Array<{ path: string; text: string }> = [];
+    IPHONE_CATALOG.forEach((model) => collectViStrings(model, model.id, allVi));
+    expect(allVi.length).toBeGreaterThan(0);
+
+    for (const entry of allVi) {
+      for (const phrase of forbiddenCatalogViPhrases) {
+        expect(entry.text, `${entry.path} must not contain "${phrase}"`).not.toContain(phrase);
+      }
+      // Avoid bare "Hành động" or "Điện ảnh" without "Chế độ ..."
+      expect(entry.text, `${entry.path} must wrap "Hành động" as "Chế độ Hành động"`).not.toMatch(/(?<!Chế độ )Hành động/);
+      expect(entry.text, `${entry.path} must wrap "Điện ảnh" as "Chế độ Điện ảnh"`).not.toMatch(/(?<!Chế độ )Điện ảnh/);
     }
   });
 });

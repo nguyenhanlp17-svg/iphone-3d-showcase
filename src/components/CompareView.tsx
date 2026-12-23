@@ -2,21 +2,19 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { ArrowLeft, Check } from 'lucide-react';
+import { motion } from 'motion/react';
+import { ArrowLeft, ArrowLeftRight, Check, RotateCcw } from 'lucide-react';
 import type { IPhoneColorVariant, IPhoneModelSpec } from '@/types/iphone';
 import type { CompareSlotState, Locale } from '@/types/showcase';
 import { transient3DState } from '@/store/useShowcaseStore';
+import { localizeVideoPlayback } from '@/i18n/dictionary';
+import { useTranslation } from '@/i18n/useTranslation';
+import StudioShimmer from './StudioShimmer';
+import { renderTextWithTechGlosses } from './TechGlossBadge';
 
 const CompareStage3D = dynamic(() => import('@/engine3d/CompareStage3D'), {
   ssr: false,
-  loading: () => (
-    <div className="flex h-full w-full items-center justify-center">
-      <div
-        className="h-7 w-7 animate-spin rounded-full border-2 border-current border-t-transparent opacity-30"
-        aria-label="Loading comparison 3D stage"
-      />
-    </div>
-  ),
+  loading: () => <StudioShimmer />,
 });
 
 interface CompareViewProps {
@@ -32,6 +30,8 @@ interface CompareViewProps {
   enableBackdropBlur: boolean;
   onBack: () => void;
   onUpdateSlot: (slotIndex: 0 | 1, patch: Partial<CompareSlotState>) => void;
+  onSwapSlots?: () => void;
+  onResetAngles?: () => void;
   onToggleDiffOnly: () => void;
 }
 
@@ -152,7 +152,18 @@ function buildCompareGroups(
       title: isVi ? 'Pin & Kết nối' : 'Battery & Connectivity',
       rows: [
         row('battery', isVi ? 'Dung lượng pin' : 'Battery Capacity', left.connectivity.batteryMah, right.connectivity.batteryMah),
-        row('playback', isVi ? 'Xem video' : 'Video Playback', left.connectivity.videoPlaybackHours, right.connectivity.videoPlaybackHours),
+        row(
+          'playback',
+          isVi ? 'Xem video' : 'Video Playback',
+          {
+            en: localizeVideoPlayback(left.connectivity.videoPlaybackHours, 'en'),
+            vi: localizeVideoPlayback(left.connectivity.videoPlaybackHours, 'vi'),
+          },
+          {
+            en: localizeVideoPlayback(right.connectivity.videoPlaybackHours, 'en'),
+            vi: localizeVideoPlayback(right.connectivity.videoPlaybackHours, 'vi'),
+          }
+        ),
         row('wired', isVi ? 'Sạc có dây' : 'Wired Charging', left.connectivity.wiredCharging, right.connectivity.wiredCharging),
         row('wireless', isVi ? 'Sạc không dây' : 'Wireless Charging', left.connectivity.wirelessCharging, right.connectivity.wirelessCharging),
         row('port', isVi ? 'Cổng kết nối' : 'Connector', left.connectivity.portType, right.connectivity.portType),
@@ -177,8 +188,11 @@ export default function CompareView({
   enableBackdropBlur,
   onBack,
   onUpdateSlot,
+  onSwapSlots,
+  onResetAngles,
   onToggleDiffOnly,
 }: CompareViewProps) {
+  const { t } = useTranslation();
   const isVi = locale === 'vi';
   const [foldDrag, setFoldDrag] = useState<[number | null, number | null]>([null, null]);
   const throttleRefs = useRef<[number | null, number | null]>([null, null]);
@@ -288,7 +302,7 @@ export default function CompareView({
           style={pillSurface}
         >
           <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>{isVi ? 'Quay lại' : 'Back'}</span>
+          <span>{t('backToLineup').replace(/^←\s*/, '')}</span>
         </button>
 
         <h1 className="text-sm font-semibold tracking-[-0.02em] sm:text-[15px]">
@@ -313,7 +327,7 @@ export default function CompareView({
         </button>
       </div>
 
-      {/* 2-slot Model Selectors */}
+      {/* 2-slot Model Selectors + Swap / Reset actions */}
       <div className="mx-auto grid w-full max-w-[1180px] grid-cols-2 gap-3 px-4 pt-4 sm:gap-6 sm:px-6">
         {(
           [
@@ -338,13 +352,14 @@ export default function CompareView({
                 borderColor: 'var(--stage-border)',
                 backgroundColor: 'color-mix(in srgb, var(--stage-bg) 88%, var(--stage-fg) 6%)',
                 color: 'var(--stage-fg)',
+                boxShadow: 'var(--hig-inset-highlight)',
               }}
             >
               {models.map((m) => (
                 <option
                   key={m.id}
                   value={m.id}
-                  style={{ backgroundColor: '#16171a', color: '#f5f5f7' }}
+                  style={{ backgroundColor: 'var(--stage-bg)', color: 'var(--stage-fg)' }}
                 >
                   {m.name} ({m.releaseYear})
                 </option>
@@ -352,6 +367,46 @@ export default function CompareView({
             </select>
           </div>
         ))}
+      </div>
+
+      {/* Compact centered studio action strip: Swap Slots & Reset Angles */}
+      <div className="mx-auto mt-2.5 flex w-full max-w-[1180px] items-center justify-center gap-2 px-4 sm:px-6">
+        {onSwapSlots && (
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.97 }}
+            onClick={() => {
+              setFoldDrag([null, null]);
+              onSwapSlots();
+            }}
+            aria-label={t('compareSwap')}
+            className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11.5px] font-medium tracking-tight transition-opacity hover:opacity-85 focus-visible:outline-none focus-visible:ring-2"
+            style={{
+              ...pillSurface,
+              boxShadow: 'var(--hig-inset-highlight)',
+            }}
+          >
+            <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{t('compareSwap')}</span>
+          </motion.button>
+        )}
+
+        {onResetAngles && (
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.97 }}
+            onClick={onResetAngles}
+            aria-label={t('compareResetAngles')}
+            className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11.5px] font-medium tracking-tight transition-opacity hover:opacity-85 focus-visible:outline-none focus-visible:ring-2"
+            style={{
+              ...pillSurface,
+              boxShadow: 'var(--hig-inset-highlight)',
+            }}
+          >
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{t('compareResetAngles')}</span>
+          </motion.button>
+        )}
       </div>
 
       {/* Single-Canvas True-Scale 3D Compare Stage */}
@@ -364,6 +419,7 @@ export default function CompareView({
             minHeight: isCompactViewport ? '280px' : '320px',
             maxHeight: '500px',
             backgroundColor: 'color-mix(in srgb, var(--stage-fg) 2.5%, transparent)',
+            boxShadow: 'var(--hig-inset-highlight)',
           }}
         >
           <CompareStage3D
@@ -506,10 +562,10 @@ export default function CompareView({
                         <span>{r.label}</span>
                       </div>
                       <div className="whitespace-pre-line font-medium tabular-nums" style={{ color: 'var(--stage-fg)' }}>
-                        {r.leftVal}
+                        {renderTextWithTechGlosses(r.leftVal)}
                       </div>
                       <div className="whitespace-pre-line font-medium tabular-nums" style={{ color: 'var(--stage-fg)' }}>
-                        {r.rightVal}
+                        {renderTextWithTechGlosses(r.rightVal)}
                       </div>
                     </div>
                   ))}

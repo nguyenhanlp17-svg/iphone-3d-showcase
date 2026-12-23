@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { IPhoneColorVariant, IPhoneModelSpec } from '@/types/iphone';
-import { resolveStageThemeForColor } from '@/lib/contrastPalette';
+import { COMPARE_NEUTRAL_PALETTE } from '@/lib/contrastPalette';
 import { transient3DState, useShowcaseStore } from '@/store/useShowcaseStore';
 import { buildIphoneExteriorGroup, updateExteriorColorFinish } from './chassisBuilder';
 import {
@@ -18,6 +18,7 @@ import {
 import { disposeObject3DTree } from './dispose';
 import { applyDuoFoldAngle } from './duoFoldBuilder';
 import { sharedGeometryCache } from './geometryCache';
+import { mountOptionalGlbIntoContainer } from './glbLoader';
 import {
   AdaptiveQualityController,
   detectAdaptiveGpuTier,
@@ -40,6 +41,7 @@ interface CompareSceneProps extends CompareStage3DProps {
   budget: QualityTierBudget;
   qualityCtrl: AdaptiveQualityController;
   onTierDowngrade: (next: QualityTierBudget) => void;
+  onWake: () => void;
   leftRotRef: React.MutableRefObject<{ x: number; y: number }>;
   rightRotRef: React.MutableRefObject<{ x: number; y: number }>;
 }
@@ -53,6 +55,7 @@ function CompareScene({
   budget,
   qualityCtrl,
   onTierDowngrade,
+  onWake,
   leftRotRef,
   rightRotRef,
 }: CompareSceneProps) {
@@ -60,7 +63,7 @@ function CompareScene({
   const leftSlotRef = useRef<THREE.Group>(null);
   const rightSlotRef = useRef<THREE.Group>(null);
 
-  const palette = useMemo(() => resolveStageThemeForColor(leftColor), [leftColor]);
+  const palette = COMPARE_NEUTRAL_PALETTE;
 
   useEffect(() => {
     prewarmStageShaders(gl, scene, camera);
@@ -72,10 +75,11 @@ function CompareScene({
       if (syncCanvasToUnscaledParent(gl, camera)) {
         invalidate();
       }
+      onWake();
     });
     ro.observe(parent);
     return () => ro.disconnect();
-  }, [gl, scene, camera, invalidate]);
+  }, [gl, scene, camera, invalidate, onWake]);
 
   // Build left device at EXACT MM_TO_UNIT real-world scale
   const leftGroup = useMemo(() => {
@@ -85,13 +89,19 @@ function CompareScene({
 
   useEffect(() => {
     updateExteriorColorFinish(leftGroup, leftColor, leftModel, budget, sharedGeometryCache);
-  }, [leftGroup, leftColor, leftModel, budget]);
+    onWake();
+  }, [leftGroup, leftColor, leftModel, budget, onWake]);
 
   useEffect(() => {
+    const abortGlb = mountOptionalGlbIntoContainer(leftModel, leftGroup, () => {
+      invalidate();
+      onWake();
+    });
     return () => {
+      abortGlb();
       disposeObject3DTree(leftGroup, { respectCacheFlags: true });
     };
-  }, [leftGroup]);
+  }, [leftModel, leftGroup, invalidate, onWake]);
 
   // Build right device at EXACT MM_TO_UNIT real-world scale
   const rightGroup = useMemo(() => {
@@ -101,13 +111,19 @@ function CompareScene({
 
   useEffect(() => {
     updateExteriorColorFinish(rightGroup, rightColor, rightModel, budget, sharedGeometryCache);
-  }, [rightGroup, rightColor, rightModel, budget]);
+    onWake();
+  }, [rightGroup, rightColor, rightModel, budget, onWake]);
 
   useEffect(() => {
+    const abortGlb = mountOptionalGlbIntoContainer(rightModel, rightGroup, () => {
+      invalidate();
+      onWake();
+    });
     return () => {
+      abortGlb();
       disposeObject3DTree(rightGroup, { respectCacheFlags: true });
     };
-  }, [rightGroup]);
+  }, [rightModel, rightGroup, invalidate, onWake]);
 
   // Position both devices side-by-side (or stacked on compact mobile) aligned cleanly
   const slotOffsets = useMemo(() => {
@@ -211,6 +227,8 @@ export default function CompareStage3D({
   );
   const [frameloopMode, setFrameloopMode] = useState<'always' | 'demand'>('always');
   const sleepTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const compareResetNonce = useShowcaseStore((s) => s.compareResetNonce);
+  const prevResetNonceRef = useRef(compareResetNonce);
 
   const leftRotRef = useRef({ x: 0, y: 0.14 });
   const rightRotRef = useRef({ x: 0, y: -0.14 });
@@ -228,28 +246,42 @@ export default function CompareStage3D({
     baseRotY: 0,
   });
 
+  const scheduleSleepCheck = useCallback(() => {
+    if (sleepTimerRef.current) clearTimeout(sleepTimerRef.current);
+    const check = () => {
+      if (dragRef.current.slot !== null) {
+        sleepTimerRef.current = setTimeout(check, IDLE_SLEEP_MS + 100);
+        return;
+      }
+      if (qualityCtrl.shouldSleepFrameloop(Date.now(), false)) {
+        setFrameloopMode('demand');
+      }
+    };
+    sleepTimerRef.current = setTimeout(check, IDLE_SLEEP_MS + 100);
+  }, [qualityCtrl]);
+
   const wakeFrameloop = useCallback(() => {
     qualityCtrl.markInteractionActive();
     setFrameloopMode((prev) => (prev === 'always' ? prev : 'always'));
-    if (sleepTimerRef.current) clearTimeout(sleepTimerRef.current);
-    sleepTimerRef.current = setTimeout(() => {
-      if (qualityCtrl.shouldSleepFrameloop()) {
-        setFrameloopMode('demand');
-      }
-    }, IDLE_SLEEP_MS + 100);
-  }, [qualityCtrl]);
+    scheduleSleepCheck();
+  }, [qualityCtrl, scheduleSleepCheck]);
+
+  useEffect(() => {
+    if (compareResetNonce !== prevResetNonceRef.current) {
+      prevResetNonceRef.current = compareResetNonce;
+      leftRotRef.current = { x: 0, y: 0.14 };
+      rightRotRef.current = { x: 0, y: -0.14 };
+      wakeFrameloop();
+    }
+  }, [compareResetNonce, wakeFrameloop]);
 
   useEffect(() => {
     qualityCtrl.markInteractionActive();
-    sleepTimerRef.current = setTimeout(() => {
-      if (qualityCtrl.shouldSleepFrameloop()) {
-        setFrameloopMode('demand');
-      }
-    }, IDLE_SLEEP_MS + 100);
+    scheduleSleepCheck();
     return () => {
       if (sleepTimerRef.current) clearTimeout(sleepTimerRef.current);
     };
-  }, [qualityCtrl]);
+  }, [qualityCtrl, scheduleSleepCheck]);
 
   useEffect(() => {
     const unsub = useShowcaseStore.subscribe(() => {
@@ -343,6 +375,7 @@ export default function CompareStage3D({
           budget={budget}
           qualityCtrl={qualityCtrl}
           onTierDowngrade={setBudget}
+          onWake={wakeFrameloop}
           leftRotRef={leftRotRef}
           rightRotRef={rightRotRef}
         />

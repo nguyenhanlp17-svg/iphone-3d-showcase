@@ -113,6 +113,19 @@ export function computeContrastRatio(fgHex: string, bgHex: string): number {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
+export const COMPARE_NEUTRAL_PALETTE: ThemeContrastPalette = {
+  backgroundHex: '#121318',
+  floorTintHex: '#181A22',
+  isLightBackground: false,
+  textPrimary: '#F5F5F7',
+  textSecondary: '#C2C2C9',
+  textMuted: '#93939D',
+  surfaceGlass: 'rgba(255, 255, 255, 0.08)',
+  surfaceBorder: 'rgba(255, 255, 255, 0.15)',
+  accentBg: '#F5F5F7',
+  accentText: '#121318',
+};
+
 export function resolveStageThemeForColor(
   color: IPhoneColorVariant
 ): ThemeContrastPalette {
