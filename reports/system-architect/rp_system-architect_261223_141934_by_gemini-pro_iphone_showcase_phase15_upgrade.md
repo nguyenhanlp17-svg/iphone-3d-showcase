@@ -147,8 +147,10 @@ src/
 │   └── teardown-templates.ts                # MODIFY: enrich screw/shield/flex/magnet/vapor-chamber bilingual descriptions
 ├── i18n/
 │   └── dictionary.ts                        # MODIFY: rewrite VI strings professionally (Apple VN style); remove dev jargon & mixed-lang labels
+├── lib/
+│   └── contrastPalette.ts                   # MODIFY: export COMPARE_NEUTRAL_PALETTE shared by ShowcaseClientEntry & CompareStage3D
 ├── store/
-│   └── useShowcaseStore.ts                  # MODIFY: add compareResetNonce, triggerResetCompareAngles(), swapCompareSlots(), hasInteractedLineup, dismissLineupHint()
+│   └── useShowcaseStore.ts                  # MODIFY: add compareResetNonce, triggerResetCompareAngles(), swapCompareSlots(), hasInteractedLineup, markLineupInteracted()
 ├── engine3d/
 │   ├── appleLogoGeometry.ts                 # ADD: buildAppleLogoMesh() (exact SVG path bitten-apple + leaf extruded geometry)
 │   ├── iosLockScreenRenderer.ts             # ADD: renderEraIosLockScreen() (era-specific clock typography, iOS 8..27 lock UI, widgets, subtle oleophobic sheen)
@@ -159,7 +161,7 @@ src/
 │   ├── teardownBuilder.ts                   # MODIFY: full mechanical overhaul (screws, EMI plates, flex ribbons, traced PCB + etched SoC chip name + SMD caps + vapor chamber, labeled battery mAh/Wh, discrete MagSafe magnet ring, CNC hollow frame, staggered cascade explode math)
 │   ├── LineupStage3D.tsx                    # MODIFY: deeper flanking rotation (±0.26 rad), mouse parallax rim/group tilt, IDLE_SLEEP animation-active guard
 │   ├── DetailStage3D.tsx                    # MODIFY: IDLE_SLEEP glide guard, smooth camera framing for cascade teardown
-│   └── CompareStage3D.tsx                   # MODIFY: add wakeFrameloop(), neutral studio lighting backdrop, consume compareResetNonce to smoothly reset both slots
+│   └── CompareStage3D.tsx                   # MODIFY: add wakeFrameloop(), import COMPARE_NEUTRAL_PALETTE (fixing leftColor mismatch), consume compareResetNonce to smoothly reset both slots
 └── components/
     ├── StudioShimmer.tsx                    # ADD: Apple-grade minimal loading shimmer replacing generic animate-spin
     ├── TechGlossBadge.tsx                   # ADD: interactive inline Apple technology gloss popover wired to APPLE_TECH_GLOSSES
@@ -203,8 +205,15 @@ export async function loadNormalizedGlbModel(
   url: string,
   targetDimensionsMm: IPhoneDimensions
 ): Promise<NormalizedGlbResult>;
+
+export function mountOptionalGlbIntoContainer(
+  model: IPhoneModelSpec,
+  containerGroup: THREE.Group,
+  onLoaded?: () => void
+): () => void; // returns cleanup abort flag for React useEffect
 ```
 - Đo `new THREE.Box3().setFromObject(gltf.scene)`, tính hệ số scale đồng nhất dựa trên `(targetDimensionsMm.heightMm * MM_TO_UNIT) / boxSize.y` (và căn giữa tâm `(0, 0, 0)`), đảm bảo file `.glb` bất kỳ luôn đứng đúng tỷ lệ `1:1` cạnh 46 model khác!
+- **Quy tắc chống chớp / bất đồng bộ:** `buildIphoneExteriorGroup()` luôn trả về tức thì mô hình procedural làm nền hiển thị `0ms`; nếu `model.optionalExternalGlbUrl` tồn tại, `mountOptionalGlbIntoContainer()` nạp `.glb` bất đồng bộ ở nền, khi xong mới thay child của `containerGroup` (gắn `containerGroup.userData.isExternalGlb = true` để `updateExteriorColorFinish()` không ghi đè hỏng vật liệu gốc của `.glb`) và gọi `onLoaded()` để `invalidate()` frameloop.
 
 ---
 
@@ -212,7 +221,7 @@ export async function loadNormalizedGlbModel(
 
 #### A. 3D Realism Upgrades (`src/engine3d/*`)
 1. **`appleLogoGeometry.ts`:**
-   - `buildAppleLogoMesh(widthUnits: number, mat: THREE.Material): THREE.Mesh` — dựng hình Táo khuyết + chiếc lá từ tọa độ `THREE.Shape` (bezier curves chuẩn, `ShapeGeometry` hoặc `ExtrudeGeometry` siêu mỏng `0.0012` trên `'medium'/'high'`), thay thế hoàn toàn `CircleGeometry` ở `chassisBuilder.ts L432` và `duoFoldBuilder.ts`.
+   - `buildAppleLogoMesh(widthUnits: number, mat: THREE.Material): THREE.Mesh` — dựng hình Táo khuyết + chiếc lá từ tọa độ `THREE.Shape` (bezier curves chuẩn, `ShapeGeometry` hoặc `ExtrudeGeometry` siêu mỏng `0.0012` trên `'medium'/'high'`), bật `polygonOffset` (`polygonOffsetFactor: -1`) và đặt mặt ngoài ở `-depth * 0.5055` để tránh hoàn toàn lỗi nhấp nháy z-fighting trên GPU yếu; thay thế hoàn toàn `CircleGeometry` ở `chassisBuilder.ts L432` và bổ sung logo mặt lưng cho `duoFoldBuilder.ts` (đặt cân đối ở vùng kính lưng không chạm thanh camera).
 2. **`iosLockScreenRenderer.ts`:**
    - `renderEraIosLockScreen(ctx: CanvasRenderingContext2D, w: number, h: number, model: IPhoneModelSpec, color: IPhoneColorVariant, screenRole: 'main' | 'outer' | 'inner'): void`:
      - **Kỷ nguyên 6–8 (`order <= 9`):** Nền iOS 8–11 đặc trưng + đồng hồ mảnh `9:41`, ngày thứ, thanh `"Slide to unlock"` / `"Press home to unlock"` mảnh tinh tế.
@@ -233,12 +242,12 @@ export async function loadNormalizedGlbModel(
      - **Layer 6 (`charging-coil-magsafe`):** Cuộn dây đồng tròn xoắn ốc (dùng texture đồng xoắn chi tiết) + **vòng 18 viên nam châm neodymium MagSafe xếp rời** thành vòng tròn + nam châm căn chỉnh dọc (trên máy từ iPhone 12 trở lên).
      - **Layer 7 (`chassis-frame`):** Khung sườn CNC khoét lòng hốc giữa (dùng `Shape.holes` trong `ExtrudeGeometry` để tạo khung sườn rỗng thực sự thay vì khối đặc!) + cụm **2 con ốc Pentalobe đáy** nằm tách nhẹ cùng lớp khung.
      - **Layer 8 (`back-glass-assembly`):** Mặt lưng kính/nhôm kèm logo táo khuyết mặt trong.
-   - **Cascade Explode Curve (`applyExplodeProgress`):** Dùng hàm phân rã có độ trễ theo tầng (`clamp((progress - layerStart) / layerSpan, 0, 1)`) giúp khi kéo từ `0%` → `100%`, các lớp vỏ & ốc bung trước rồi mới kéo lộ dần bo mạch, pin và nam châm MagSafe.
+   - **Cascade Explode Curve (`applyExplodeProgress`):** Dùng hàm phân rã có độ trễ theo tầng (`clamp((progress - layerStart) / layerSpan, 0, 1)` với mảng hằng số `layerStart`/`layerSpan` cấp phát sẵn, **0 cấp phát object trong `useFrame`**) giúp khi kéo từ `0%` → `100%`, các lớp vỏ & ốc bung trước rồi mới kéo lộ dần bo mạch, pin và nam châm MagSafe.
 
 #### B. Apple HIG Layout & Luxury Minimalist Motion (`src/components/*`)
 1. **`ShowcaseClientEntry.tsx` & `TopHeaderBar.tsx`:**
    - Bọc app trong `<MotionConfig reducedMotion="user">`.
-   - Sử dụng `<AnimatePresence mode="wait">` chuyển đổi mượt (`opacity` + subtle `scale 0.985 -> 1`, `duration: 0.24`, Apple cubic `[0.22, 1, 0.36, 1]`) khi chuyển giữa `lineup`, `detail`, `compare`.
+   - Sử dụng `<AnimatePresence mode="popLayout">` (hoặc crossfade nhanh `0.16s` không chặn mount view mới bằng `mode="wait"`, kết hợp `StudioShimmer` trên `<Canvas>` mới) để chuyển mượt (`opacity` + subtle `scale 0.985 -> 1`, Apple cubic `[0.22, 1, 0.36, 1]`) giữa `lineup`, `detail`, `compare` mà không làm chậm hay nháy khung WebGL trên máy yếu.
    - Trong `TopHeaderBar.tsx`: Nút `[Desktop | Tablet | Phone]` và `[EN | VI]` dùng `<motion.span layoutId="..." transition={{ type: 'spring', stiffness: 460, damping: 34 }} />` trượt nền pill mượt như thanh tab iOS.
 2. **`ViewportFrameShell.tsx` (Sửa lỗi Dynamic Island đè Header):**
    - Trong nhánh `isSimulated && viewportPreset === 'phone'`: Tăng chiều cao phần đệm trên của khung màn hình bên trong (`paddingTop: ${Math.round(32 * scale)}px`) và đặt pill Dynamic Island ở `top: ${Math.round(8 * scale)}px`, đảm bảo khoảng hở sạch hoàn toàn phía trên `TopHeaderBar`!
@@ -246,7 +255,7 @@ export async function loadNormalizedGlbModel(
    - Hai máy lân cận hai bên xoay nhẹ `sideYaw = dist < 0 ? 0.28 : -0.28` + chênh lệch độ sâu `z` tinh tế để lộ cụm camera và độ mỏng cạnh viền khi lướt qua 47 máy.
    - Watermark chữ nền phía sau dịch chuyển parallax nhẹ (`±12px`) theo con trỏ chuột trên Desktop (tắt trên `'low'` tier & touch).
    - Cụm `< prev | 01/47 · Name · Year | next >` dùng `AnimatePresence` lướt chữ mượt theo hướng chuyển máy; dải tên sát đáy dùng `layoutId="lineup-strip-active"` làm nổi viên thuốc đang chọn.
-   - Render dòng gợi ý `lineupScrollHint` / `lineupTouchHint` siêu mảnh ở góc trên/dưới sân khấu (tự mờ đi sau khi `hasInteractedLineup === true`).
+   - Render dòng gợi ý `lineupScrollHint` / `lineupTouchHint` siêu mảnh ở góc trên/dưới sân khấu; mọi thao tác lăn chuột (`handleWheel`), vuốt (`handleTouchStart`), kéo xoay máy giữa (`handlePointerDownSlot`) hoặc bấm nút `<` `>` / dải đáy đều gọi `markLineupInteracted()` để dòng gợi ý tự mờ đi êm ái sau tương tác đầu tiên.
 4. **`DetailSplitView.tsx` & `SpecAccordionPanel.tsx` (Apple HIG Bento + Progressive Disclosure):**
    - Khởi tạo `Lenis` gắn vào cột `<aside>` cuộn thông số bên phải (tự tắt trên `'low'` GPU tier hoặc `prefers-reduced-motion`).
    - Đầu cột phải là **Bento Summary Grid (5 thẻ):**
@@ -260,7 +269,7 @@ export async function loadNormalizedGlbModel(
    - Component **`TechGlossBadge.tsx`**: Tự động nhận diện các thuật ngữ trong `APPLE_TECH_GLOSSES` (`Dynamic Island`, `ProMotion`, `MagSafe`, `Ceramic Shield`, `Taptic Engine`, `Face ID`, `Touch ID`, `True Tone`, `Action Button`, `Camera Control`) xuất hiện trong thông số để gắn gạch chân chấm mờ tinh tế; khi di chuột hoặc bấm vào sẽ hiện popover giải thích ngắn gọn (đặc biệt hữu ích khi đang xem Tiếng Việt!).
 5. **`CompareView.tsx` & `CompareStage3D.tsx`:**
    - Thêm nút **`⇄ Swap` (`Đổi chỗ`)** và nút **`Reset Angles` (`Đặt lại góc`)** ở thanh trên / dưới khung 3D So Sánh.
-   - `ShowcaseClientEntry.tsx` khi `view === 'compare'` trả về `ThemeContrastPalette` **Studio Trung Tính Sang Trọng** (nền `#121318` tối sâu chuẩn Apple Studio với độ tương phản chữ `#F5F5F7` >= 15:1) để không bị thiên lệch theo màu máy trái hay máy phải.
+   - `ShowcaseClientEntry.tsx` và `CompareStage3D.tsx` (`L63` hiện đang tự đọc `leftColor`) **cùng dùng chung `COMPARE_NEUTRAL_PALETTE`** từ `src/lib/contrastPalette.ts` (nền `#121318` tối sâu chuẩn Apple Studio, chữ `#F5F5F7` tương phản >= 15:1) để đồng nhất 100% giữa giao diện DOM ngoài và sàn ánh sáng 3D bên trong, không bị thiên lệch theo màu máy trái hay máy phải.
    - Sửa `<select>` và `<option>` theo màu `--stage-bg` / `--stage-fg` của theme hiện hành (không hard-code `#16171a`).
 
 #### C. Bản dịch Tiếng Việt (`VI`) & Kiểm chuẩn Thông số 47 mẫu
